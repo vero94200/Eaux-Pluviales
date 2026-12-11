@@ -15,8 +15,9 @@ Utilisez le menu de gauche :
 
 1. **Projet** : chantier, poste pluviométrique, période de retour, débit de fuite.
 2. **Surfaces** : surfaces par type, coefficients de ruissellement, surface active.
+3. **Bassin** : volume de rétention (méthode des pluies), géométrie, orifice de régulation.
 
-Les pages suivantes (bassin, réseau, infiltration, rapport) seront ajoutées par étapes.
+Les pages suivantes (réseau, infiltration, rapport) seront ajoutées par étapes.
 """
 )
 

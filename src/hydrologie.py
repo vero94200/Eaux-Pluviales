@@ -64,6 +64,19 @@ class TableMontana:
     def periodes(self, poste: str) -> list[int]:
         return sorted({c.periode_retour_ans for c in self._coeffs if c.poste == poste})
 
+    def plage_durees(self, poste: str, periode_retour_ans: int) -> tuple[float, float]:
+        """Durées minimale et maximale couvertes par les coefficients du poste."""
+        c = [
+            x
+            for x in self._coeffs
+            if x.poste == poste and x.periode_retour_ans == periode_retour_ans
+        ]
+        if not c:
+            raise ValueError(
+                f"Aucun coefficient de Montana pour le poste '{poste}' et T = {periode_retour_ans} ans."
+            )
+        return min(x.duree_min_min for x in c), max(x.duree_max_min for x in c)
+
     def poste_fictif(self, poste: str) -> bool:
         """Vrai si les coefficients du poste sont marqués fictifs (jeu d'essai)."""
         return any(
