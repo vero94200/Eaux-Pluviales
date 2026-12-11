@@ -1,0 +1,3 @@
+poste,periode_retour_ans,duree_min_min,duree_max_min,a,b,periode_reference,source
+EXEMPLE_FICTIF,10,6,360,5.000,0.600,n/a,VALEURS FICTIVES POUR TESTS - a remplacer par les coefficients Meteo-France
+EXEMPLE_FICTIF,10,360,1440,12.000,0.750,n/a,VALEURS FICTIVES POUR TESTS - a remplacer par les coefficients Meteo-France

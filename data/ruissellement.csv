@@ -1,0 +1,10 @@
+code,libelle,cr,source
+toiture,Toiture,0.95,indicatif - a valider selon doctrine locale
+chaussee_enrobe,Chaussee en enrobe,0.90,indicatif - a valider selon doctrine locale
+parking_enrobe,Parking en enrobe,0.90,indicatif - a valider selon doctrine locale
+trottoir,Trottoir beton ou enrobe,0.85,indicatif - a valider selon doctrine locale
+pave_joints_ciment,Paves joints ciment,0.85,indicatif - a valider selon doctrine locale
+pave_joints_sable,Paves joints sable ou gravillons,0.60,indicatif - a valider selon doctrine locale
+stabilise_gravier,Stabilise ou gravier,0.50,indicatif - a valider selon doctrine locale
+espace_vert_plat,Espace vert (pente faible),0.20,indicatif - a valider selon doctrine locale
+espace_vert_pente,Espace vert (pente forte),0.30,indicatif - a valider selon doctrine locale
