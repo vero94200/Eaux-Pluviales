@@ -151,3 +151,10 @@ def test_caquot_entrees_invalides():
         debit_caquot(A, B, 0.01, 0.0, 5)
     with pytest.raises(ValueError):
         debit_caquot(A, B, 0.01, 0.7, 0)
+
+
+def test_poste_fictif():
+    table = TableMontana.depuis_csv()
+    assert table.poste_fictif("EXEMPLE_FICTIF")
+    reel = TableMontana([CoeffMontana("Nantes", 10, 6, 60, 5.0, 0.6, source="Météo-France")])
+    assert not reel.poste_fictif("Nantes")

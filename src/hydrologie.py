@@ -64,6 +64,12 @@ class TableMontana:
     def periodes(self, poste: str) -> list[int]:
         return sorted({c.periode_retour_ans for c in self._coeffs if c.poste == poste})
 
+    def poste_fictif(self, poste: str) -> bool:
+        """Vrai si les coefficients du poste sont marqués fictifs (jeu d'essai)."""
+        return any(
+            "FICTIF" in (c.poste + " " + c.source).upper() for c in self._coeffs if c.poste == poste
+        )
+
     def coefficients(self, poste: str, periode_retour_ans: int, duree_min: float) -> CoeffMontana:
         """Coefficients applicables à une durée donnée.
 

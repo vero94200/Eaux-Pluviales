@@ -1,11 +1,21 @@
-# Dimensionnement eaux pluviales (étape 1 : hydrologie)
+# Dimensionnement eaux pluviales
 
-- `src/modeles.py` : Projet, Surface, types de surface (Cr)
-- `src/hydrologie.py` : Montana, temps de concentration, débit rationnel, Caquot
-- `data/montana.csv` : coefficients FICTIFS (EXEMPLE_FICTIF) à remplacer par les valeurs officielles Météo-France
+Méthode réglementaire simplifiée - Pays de la Loire (SDAGE Loire-Bretagne).
+
+## Lancer l'application
+    pip install -r requirements.txt
+    streamlit run app.py
+
+## Lancer les tests
+    python -m pytest -q
+
+## Structure
+- `app.py`, `pages/` : interface Streamlit (Projet, Surfaces)
+- `ui_commun.py` : éléments d'interface partagés (état de session, enregistrement/chargement JSON)
+- `src/` : calculs sans dépendance à Streamlit (modeles, hydrologie, tableaux)
+- `data/montana.csv` : coefficients FICTIFS, à remplacer par les valeurs Météo-France
 - `data/ruissellement.csv` : Cr indicatifs, à valider selon la doctrine locale
 
-Lancer les tests : `pip install -r requirements.txt && python -m pytest -q`
-
-Point à valider avant tout usage réel : les formules de Caquot (coefficients et correction d'allongement)
-doivent être comparées à un cas de référence (IT 77-284 ou dossier déjà instruit).
+## Points à valider avant usage réel
+- Coefficients de Montana officiels
+- Formules de Caquot comparées à un cas de référence (IT 77-284)

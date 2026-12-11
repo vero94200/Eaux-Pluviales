@@ -40,6 +40,7 @@ class Surface:
     nom: str
     aire_m2: float
     cr: float
+    type_code: str = ""
 
     def __post_init__(self) -> None:
         if self.aire_m2 < 0:
@@ -51,6 +52,18 @@ class Surface:
     def surface_active_m2(self) -> float:
         """Sa = Cr x S."""
         return self.cr * self.aire_m2
+
+    def vers_dict(self) -> dict:
+        return {"nom": self.nom, "type_code": self.type_code, "aire_m2": self.aire_m2, "cr": self.cr}
+
+    @classmethod
+    def depuis_dict(cls, d: dict) -> "Surface":
+        return cls(
+            nom=str(d.get("nom", "")),
+            aire_m2=float(d["aire_m2"]),
+            cr=float(d["cr"]),
+            type_code=str(d.get("type_code", "")),
+        )
 
 
 @dataclass
@@ -86,3 +99,25 @@ class Projet:
     def debit_fuite_autorise_l_s(self) -> float:
         """Débit de fuite admissible = q_s (l/s/ha) x surface totale du projet (ha)."""
         return self.debit_fuite_l_s_ha * self.aire_totale_ha
+
+    def vers_dict(self) -> dict:
+        """Représentation sérialisable (JSON) du projet."""
+        return {
+            "version_format": 1,
+            "nom": self.nom,
+            "poste_meteo": self.poste_meteo,
+            "periode_retour_ans": self.periode_retour_ans,
+            "debit_fuite_l_s_ha": self.debit_fuite_l_s_ha,
+            "surfaces": [s.vers_dict() for s in self.surfaces],
+        }
+
+    @classmethod
+    def depuis_dict(cls, d: dict) -> "Projet":
+        """Reconstruit un projet depuis un dictionnaire (fichier JSON chargé)."""
+        return cls(
+            nom=str(d.get("nom", "Chantier")),
+            poste_meteo=str(d.get("poste_meteo", "")),
+            periode_retour_ans=int(d.get("periode_retour_ans", 10)),
+            debit_fuite_l_s_ha=float(d.get("debit_fuite_l_s_ha", 3.0)),
+            surfaces=[Surface.depuis_dict(x) for x in d.get("surfaces", [])],
+        )

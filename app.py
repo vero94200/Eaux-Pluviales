@@ -1,0 +1,32 @@
+import streamlit as st
+
+from ui_commun import avertissement_montana, barre_laterale, projet_courant
+
+st.set_page_config(page_title="Dimensionnement EP", page_icon="💧", layout="wide")
+barre_laterale()
+projet = projet_courant()
+
+st.title("💧 Dimensionnement des eaux pluviales")
+st.caption("Méthode réglementaire simplifiée · Pays de la Loire (SDAGE Loire-Bretagne)")
+
+st.markdown(
+    """
+Utilisez le menu de gauche :
+
+1. **Projet** : chantier, poste pluviométrique, période de retour, débit de fuite.
+2. **Surfaces** : surfaces par type, coefficients de ruissellement, surface active.
+
+Les pages suivantes (bassin, réseau, infiltration, rapport) seront ajoutées par étapes.
+"""
+)
+
+col1, col2, col3 = st.columns(3)
+col1.metric("Chantier", projet.nom)
+col2.metric("Poste pluviométrique", projet.poste_meteo or "—")
+col3.metric("Période de retour", f"{projet.periode_retour_ans} ans")
+avertissement_montana(projet.poste_meteo)
+
+st.info(
+    "Outil d'aide au calcul : les résultats doivent être vérifiés et restent sous la "
+    "responsabilité de l'utilisateur (hypothèses et formules à justifier dans la note de calcul)."
+)
