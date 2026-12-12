@@ -98,3 +98,86 @@ def test_geometrie_talus_nuls_est_un_prisme():
 def test_geometrie_trop_profond():
     with pytest.raises(ValueError):
         geometrie_bassin(5.0, 3.0, 3.0, 1.0)
+
+
+# ---------------- Infiltration ----------------
+from src.ouvrages import (
+    avertissements_sol,
+    debit_infiltration_l_s,
+    epaisseur_structure_requise,
+    longueur_tranchee_requise,
+    verifier_ouvrage_infiltration,
+)
+
+
+def test_debit_infiltration():
+    # 36 mm/h = 1e-5 m/s ; sur 100 m² -> 1e-3 m³/s = 1 l/s
+    assert debit_infiltration_l_s(36, 100) == pytest.approx(1.0)
+    assert debit_infiltration_l_s(36, 100, coeff_securite=2) == pytest.approx(0.5)
+    with pytest.raises(ValueError):
+        debit_infiltration_l_s(36, 100, coeff_securite=0.5)
+
+
+def test_verification_coherente_avec_methode_des_pluies():
+    r = verifier_ouvrage_infiltration(SA, 100.0, 50.0, 36, 2.0, 1.0, TABLE, "P", 10)
+    q_total = debit_infiltration_l_s(36, 50.0, 2.0) + 1.0
+    ref = volume_methode_des_pluies(SA, q_total, TABLE, "P", 10)
+    assert r.volume_necessaire_m3 == pytest.approx(ref.volume_utile_m3)
+    assert r.q_infiltration_l_s == pytest.approx(debit_infiltration_l_s(36, 50.0, 2.0))
+    assert r.conforme == (100.0 >= ref.volume_utile_m3)
+
+
+def test_longueur_requise_egalise_volumes():
+    longueur = longueur_tranchee_requise(SA, 1.0, 1.0, 0.3, 36.0, 2.0, 0.0, TABLE, "P", 10)
+    assert longueur > 0
+    r = verifier_ouvrage_infiltration(
+        SA, 0.3 * 1.0 * 1.0 * longueur, 1.0 * longueur, 36.0, 2.0, 0.0, TABLE, "P", 10
+    )
+    assert r.volume_utile_m3 == pytest.approx(r.volume_necessaire_m3, rel=1e-4)
+    assert r.conforme or r.taux_utilisation < 1 + 1e-4
+
+
+def _long(sa=SA, k=36.0, q_fuite=0.0, largeur=1.0, hauteur=1.0, n=0.3, cs=2.0):
+    return longueur_tranchee_requise(sa, largeur, hauteur, n, k, cs, q_fuite, TABLE, "P", 10)
+
+
+def test_longueur_decroit_avec_k_et_croit_avec_surface():
+    assert _long(k=100.0) < _long(k=20.0)
+    assert _long(sa=20_000) > _long(sa=10_000)
+    assert _long(q_fuite=5.0) < _long(q_fuite=0.0)
+
+
+def test_longueur_sans_sortie_est_volume_sur_section():
+    # K = 0 et pas de fuite : V = volume sur la plus longue durée ; L = V / (n l h)
+    v = volume_methode_des_pluies(SA, 0.0, TABLE, "P", 10).volume_utile_m3
+    assert _long(k=0.0) == pytest.approx(v / (0.3 * 1.0 * 1.0), rel=1e-6)
+
+
+def test_aucune_tranchee_si_fuite_enorme():
+    assert _long(q_fuite=1e6) == 0.0
+
+
+def test_epaisseur_structure():
+    e = epaisseur_structure_requise(500.0, 0.0, 1.0, 0.3, 36.0, 2.0, 0.0, TABLE, "P", 10)
+    q = debit_infiltration_l_s(36, 500.0, 2.0)
+    v = volume_methode_des_pluies(500.0, q, TABLE, "P", 10).volume_utile_m3
+    assert e == pytest.approx(v / (500.0 * 0.3))
+    # un apport extérieur augmente l'épaisseur requise
+    e2 = epaisseur_structure_requise(500.0, 1000.0, 1.0, 0.3, 36.0, 2.0, 0.0, TABLE, "P", 10)
+    assert e2 > e
+
+
+def test_validations_infiltration():
+    with pytest.raises(ValueError):
+        _long(n=0.0)
+    with pytest.raises(ValueError):
+        _long(sa=0.0)
+    with pytest.raises(ValueError):
+        epaisseur_structure_requise(0, 0, 1.0, 0.3, 36, 2, 0, TABLE, "P", 10)
+
+
+def test_avertissements_sol():
+    assert avertissements_sol(1.0)  # trop peu perméable
+    assert not avertissements_sol(36.0, 2.0)
+    assert any("nappe" in a for a in avertissements_sol(36.0, 0.5))
+    assert avertissements_sol(100_000.0)

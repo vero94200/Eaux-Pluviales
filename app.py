@@ -17,8 +17,9 @@ Utilisez le menu de gauche :
 2. **Surfaces** : surfaces par type, coefficients de ruissellement, surface active.
 3. **Bassin** : volume de rétention (méthode des pluies), géométrie, orifice de régulation.
 4. **Réseau** : débits (Caquot), diamètres, vitesses et vérifications par tronçon.
+5. **Infiltration** : tranchées drainantes et voiries à structure réservoir.
 
-Les pages suivantes (infiltration, rapport) seront ajoutées par étapes.
+La page suivante (rapport PDF/Excel) sera ajoutée par étapes.
 """
 )
 
