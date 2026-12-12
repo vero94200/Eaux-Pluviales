@@ -66,6 +66,86 @@ class Surface:
         )
 
 
+@dataclass(frozen=True)
+class Materiau:
+    """Matériau de canalisation avec son coefficient de Strickler Ks (m^(1/3)/s)."""
+
+    code: str
+    libelle: str
+    ks: float
+    source: str = ""
+
+
+def charger_materiaux(chemin: Path | None = None) -> list[Materiau]:
+    """Charge data/materiaux.csv."""
+    chemin = chemin or DATA_DIR / "materiaux.csv"
+    with open(chemin, newline="", encoding="utf-8") as f:
+        return [
+            Materiau(
+                code=l["code"], libelle=l["libelle"], ks=float(l["ks"]), source=l.get("source", "")
+            )
+            for l in csv.DictReader(f)
+        ]
+
+
+@dataclass
+class Troncon:
+    """Tronçon de canalisation d'un réseau ramifié.
+
+    La surface propre est celle qui se raccorde au regard amont du tronçon.
+    """
+
+    nom: str
+    regard_amont: str
+    regard_aval: str
+    longueur_m: float
+    pente_m_m: float
+    aire_propre_m2: float = 0.0
+    cr_propre: float = 0.0
+    materiau: str = "beton"
+    dn_impose_mm: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.longueur_m <= 0:
+            raise ValueError(f"Tronçon '{self.nom}' : la longueur doit être positive.")
+        if self.pente_m_m <= 0:
+            raise ValueError(f"Tronçon '{self.nom}' : la pente doit être positive.")
+        if self.aire_propre_m2 < 0:
+            raise ValueError(f"Tronçon '{self.nom}' : l'aire propre ne peut pas être négative.")
+        if not 0 <= self.cr_propre <= 1:
+            raise ValueError(f"Tronçon '{self.nom}' : Cr doit être compris entre 0 et 1.")
+        if self.dn_impose_mm is not None and self.dn_impose_mm <= 0:
+            raise ValueError(f"Tronçon '{self.nom}' : le DN imposé doit être positif.")
+
+    def vers_dict(self) -> dict:
+        return {
+            "nom": self.nom,
+            "regard_amont": self.regard_amont,
+            "regard_aval": self.regard_aval,
+            "longueur_m": self.longueur_m,
+            "pente_m_m": self.pente_m_m,
+            "aire_propre_m2": self.aire_propre_m2,
+            "cr_propre": self.cr_propre,
+            "materiau": self.materiau,
+            "dn_impose_mm": self.dn_impose_mm,
+        }
+
+    @classmethod
+    def depuis_dict(cls, d: dict) -> "Troncon":
+        dn = d.get("dn_impose_mm")
+        return cls(
+            nom=str(d["nom"]),
+            regard_amont=str(d["regard_amont"]),
+            regard_aval=str(d["regard_aval"]),
+            longueur_m=float(d["longueur_m"]),
+            pente_m_m=float(d["pente_m_m"]),
+            aire_propre_m2=float(d.get("aire_propre_m2", 0.0)),
+            cr_propre=float(d.get("cr_propre", 0.0)),
+            materiau=str(d.get("materiau", "beton")),
+            dn_impose_mm=None if dn is None else float(dn),
+        )
+
+
 @dataclass
 class Projet:
     """Paramètres généraux d'un chantier."""
@@ -75,6 +155,7 @@ class Projet:
     periode_retour_ans: int = 10
     debit_fuite_l_s_ha: float = 3.0  # défaut SDAGE Loire-Bretagne 3D-2, modifiable
     surfaces: list[Surface] = field(default_factory=list)
+    troncons: list[Troncon] = field(default_factory=list)
 
     @property
     def aire_totale_m2(self) -> float:
@@ -109,6 +190,7 @@ class Projet:
             "periode_retour_ans": self.periode_retour_ans,
             "debit_fuite_l_s_ha": self.debit_fuite_l_s_ha,
             "surfaces": [s.vers_dict() for s in self.surfaces],
+            "troncons": [t.vers_dict() for t in self.troncons],
         }
 
     @classmethod
@@ -120,4 +202,5 @@ class Projet:
             periode_retour_ans=int(d.get("periode_retour_ans", 10)),
             debit_fuite_l_s_ha=float(d.get("debit_fuite_l_s_ha", 3.0)),
             surfaces=[Surface.depuis_dict(x) for x in d.get("surfaces", [])],
+            troncons=[Troncon.depuis_dict(x) for x in d.get("troncons", [])],
         )

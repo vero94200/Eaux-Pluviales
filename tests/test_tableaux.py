@@ -72,3 +72,66 @@ def test_projet_aller_retour_dict():
     assert p2.nom == "Chantier X"
     assert p2.surfaces[0].type_code == "toiture"
     assert p2.surface_active_m2 == pytest.approx(p.surface_active_m2)
+
+
+# ---------------- Tronçons ----------------
+from src.modeles import Troncon, charger_materiaux
+from src.tableaux import (
+    COL_T_AIRE, COL_T_AMONT, COL_T_AVAL, COL_T_CR, COL_T_DN, COL_T_LONG, COL_T_MAT, COL_T_NOM, COL_T_PENTE,
+    lignes_depuis_troncons, troncons_depuis_lignes,
+)
+
+MATS = charger_materiaux()
+
+
+def _ligne(**kw):
+    base = {
+        COL_T_NOM: "T1", COL_T_AMONT: "R1", COL_T_AVAL: "R2", COL_T_LONG: 50.0, COL_T_PENTE: 1.0,
+        COL_T_AIRE: 1000.0, COL_T_CR: None, COL_T_MAT: None, COL_T_DN: None,
+    }
+    base.update(kw)
+    return base
+
+
+def test_troncon_pente_en_pourcent_et_defauts():
+    ts, err = troncons_depuis_lignes([_ligne()], MATS, cr_defaut=0.62)
+    assert not err
+    t = ts[0]
+    assert t.pente_m_m == pytest.approx(0.01)
+    assert t.cr_propre == pytest.approx(0.62)
+    assert t.materiau == MATS[0].code
+    assert t.dn_impose_mm is None
+
+
+def test_troncon_sans_cr_ni_defaut_est_une_erreur():
+    _, err = troncons_depuis_lignes([_ligne()], MATS, cr_defaut=0.0)
+    assert len(err) == 1
+
+
+def test_troncon_sans_aire_n_a_pas_besoin_de_cr():
+    ts, err = troncons_depuis_lignes([_ligne(**{COL_T_AIRE: None})], MATS, cr_defaut=0.0)
+    assert not err and ts[0].aire_propre_m2 == 0 and ts[0].cr_propre == 0
+
+
+def test_troncon_erreurs_de_saisie():
+    _, err = troncons_depuis_lignes(
+        [
+            _ligne(**{COL_T_AMONT: None}),
+            _ligne(**{COL_T_LONG: 0}),
+            _ligne(**{COL_T_PENTE: None}),
+            _ligne(**{COL_T_CR: 1.5}),
+        ],
+        MATS,
+        cr_defaut=0.5,
+    )
+    assert len(err) == 4
+
+
+def test_troncon_aller_retour():
+    ts = [Troncon("T1", "R1", "R2", 60, 0.005, 2000, 0.8, MATS[2].code, 400)]
+    lignes = lignes_depuis_troncons(ts, MATS)
+    assert lignes[0][COL_T_PENTE] == pytest.approx(0.5)
+    retour, err = troncons_depuis_lignes(lignes, MATS, cr_defaut=0.5)
+    assert not err
+    assert retour[0].pente_m_m == pytest.approx(0.005)
+    assert retour[0].materiau == MATS[2].code and retour[0].dn_impose_mm == 400

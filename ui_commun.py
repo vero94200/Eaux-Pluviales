@@ -6,7 +6,7 @@ import json
 import streamlit as st
 
 from src.hydrologie import TableMontana
-from src.modeles import Projet, TypeSurface, charger_types_surface
+from src.modeles import Materiau, Projet, TypeSurface, charger_materiaux, charger_types_surface
 
 
 @st.cache_resource
@@ -17,6 +17,11 @@ def table_montana() -> TableMontana:
 @st.cache_resource
 def types_surface() -> list[TypeSurface]:
     return charger_types_surface()
+
+
+@st.cache_resource
+def materiaux() -> list[Materiau]:
+    return charger_materiaux()
 
 
 def projet_courant() -> Projet:

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 
-from .modeles import Surface, TypeSurface
+from .modeles import Materiau, Surface, Troncon, TypeSurface
 
 COL_NOM = "Nom"
 COL_TYPE = "Type"
@@ -83,3 +83,94 @@ def surfaces_depuis_lignes(
             erreurs.append(f"Ligne {i} : {e}")
 
     return surfaces, erreurs
+
+
+# --------------------------------------------------------------------------
+# Tronçons du réseau
+# --------------------------------------------------------------------------
+COL_T_NOM = "Tronçon"
+COL_T_AMONT = "Regard amont"
+COL_T_AVAL = "Regard aval"
+COL_T_LONG = "Longueur (m)"
+COL_T_PENTE = "Pente (%)"
+COL_T_AIRE = "Aire propre (m²)"
+COL_T_CR = "Cr propre (vide = Cr moyen du projet)"
+COL_T_MAT = "Matériau"
+COL_T_DN = "DN imposé (mm, optionnel)"
+COLONNES_TRONCONS = [
+    COL_T_NOM, COL_T_AMONT, COL_T_AVAL, COL_T_LONG, COL_T_PENTE,
+    COL_T_AIRE, COL_T_CR, COL_T_MAT, COL_T_DN,
+]
+
+
+def lignes_depuis_troncons(troncons: list[Troncon], materiaux: list[Materiau]) -> list[dict]:
+    libelle = {m.code: m.libelle for m in materiaux}
+    return [
+        {
+            COL_T_NOM: t.nom,
+            COL_T_AMONT: t.regard_amont,
+            COL_T_AVAL: t.regard_aval,
+            COL_T_LONG: t.longueur_m,
+            COL_T_PENTE: t.pente_m_m * 100.0,
+            COL_T_AIRE: t.aire_propre_m2,
+            COL_T_CR: t.cr_propre if t.aire_propre_m2 > 0 else None,
+            COL_T_MAT: libelle.get(t.materiau),
+            COL_T_DN: t.dn_impose_mm,
+        }
+        for t in troncons
+    ]
+
+
+def troncons_depuis_lignes(
+    lignes: list[dict], materiaux: list[Materiau], cr_defaut: float = 0.0
+) -> tuple[list[Troncon], list[str]]:
+    """Lignes du tableau -> (tronçons valides, erreurs). Pente saisie en %."""
+    par_libelle = {m.libelle: m for m in materiaux}
+    troncons: list[Troncon] = []
+    erreurs: list[str] = []
+
+    for i, l in enumerate(lignes, start=1):
+        if all(_vide(v) for v in l.values()):
+            continue
+        nom = l.get(COL_T_NOM)
+        nom = str(nom).strip() if not _vide(nom) else f"T{i}"
+        amont, aval = l.get(COL_T_AMONT), l.get(COL_T_AVAL)
+        if _vide(amont) or _vide(aval):
+            erreurs.append(f"Ligne {i} ({nom}) : regards amont et aval à renseigner.")
+            continue
+        longueur, pente = l.get(COL_T_LONG), l.get(COL_T_PENTE)
+        if _vide(longueur) or float(longueur) <= 0:
+            erreurs.append(f"Ligne {i} ({nom}) : longueur à renseigner (> 0).")
+            continue
+        if _vide(pente) or float(pente) <= 0:
+            erreurs.append(f"Ligne {i} ({nom}) : pente à renseigner (> 0, en %).")
+            continue
+        aire = 0.0 if _vide(l.get(COL_T_AIRE)) else float(l[COL_T_AIRE])
+        cr = l.get(COL_T_CR)
+        if _vide(cr):
+            if aire > 0 and cr_defaut <= 0:
+                erreurs.append(f"Ligne {i} ({nom}) : saisissez un Cr (aucune surface définie dans le projet).")
+                continue
+            cr_utilise = cr_defaut if aire > 0 else 0.0
+        else:
+            cr_utilise = float(cr)
+        mat = par_libelle.get(l.get(COL_T_MAT)) if not _vide(l.get(COL_T_MAT)) else None
+        code_mat = mat.code if mat else (materiaux[0].code if materiaux else "beton")
+        dn = None if _vide(l.get(COL_T_DN)) else float(l[COL_T_DN])
+        try:
+            troncons.append(
+                Troncon(
+                    nom=nom,
+                    regard_amont=str(amont).strip(),
+                    regard_aval=str(aval).strip(),
+                    longueur_m=float(longueur),
+                    pente_m_m=float(pente) / 100.0,
+                    aire_propre_m2=aire,
+                    cr_propre=cr_utilise,
+                    materiau=code_mat,
+                    dn_impose_mm=dn,
+                )
+            )
+        except ValueError as e:
+            erreurs.append(f"Ligne {i} : {e}")
+    return troncons, erreurs

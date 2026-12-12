@@ -1,0 +1,6 @@
+code,libelle,ks,source
+beton,Béton,70,indicatif - a valider selon prescriptions du maitre d'ouvrage
+gres,Grès vitrifié,80,indicatif - a valider selon prescriptions du maitre d'ouvrage
+pvc,PVC (paroi lisse),90,indicatif - a valider selon prescriptions du maitre d'ouvrage
+pehd_annele,PEHD annelé,80,indicatif - a valider selon prescriptions du maitre d'ouvrage
+fonte,Fonte ductile,80,indicatif - a valider selon prescriptions du maitre d'ouvrage
