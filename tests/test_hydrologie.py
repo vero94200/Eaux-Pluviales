@@ -158,3 +158,72 @@ def test_poste_fictif():
     assert table.poste_fictif("EXEMPLE_FICTIF")
     reel = TableMontana([CoeffMontana("Nantes", 10, 6, 60, 5.0, 0.6, source="Météo-France")])
     assert not reel.poste_fictif("Nantes")
+
+
+# ---------------- Conventions et lecture du CSV Montana ----------------
+from src.hydrologie import convertir_a_montana
+
+
+@pytest.mark.parametrize(
+    "convention, a_saisi, intensite_ref_mm_h",
+    [
+        ("hauteur_mm_min", 5.0, lambda a, b, t: 60 * a * t ** (-b)),
+        ("intensite_mm_min_min", 5.0, lambda a, b, t: 60 * a * t ** (-b)),
+        ("intensite_mm_h_min", 300.0, lambda a, b, t: a * t ** (-b)),
+        ("hauteur_mm_h", 5.0, lambda a, b, t: (a * (t / 60) ** (1 - b)) / (t / 60)),
+    ],
+)
+def test_conventions_donnent_la_meme_intensite(convention, a_saisi, intensite_ref_mm_h):
+    b, t = 0.6, 10.0
+    a_std = convertir_a_montana(a_saisi, b, convention)
+    assert intensite_mm_h(a_std, b, t) == pytest.approx(intensite_ref_mm_h(a_saisi, b, t))
+
+
+def test_convention_inconnue():
+    with pytest.raises(ValueError):
+        convertir_a_montana(5.0, 0.6, "n_importe_quoi")
+
+
+def _csv(tmp_path, lignes):
+    f = tmp_path / "montana.csv"
+    f.write_text(
+        "poste,periode_retour_ans,duree_min_min,duree_max_min,a,b,convention,periode_reference,source\n"
+        + "\n".join(lignes) + "\n",
+        encoding="utf-8",
+    )
+    return f
+
+
+def test_csv_ignore_les_lignes_vides_et_convertit(tmp_path):
+    f = _csv(tmp_path, [
+        "Vide,10,6,1440,,,hauteur_mm_min,,",
+        "Poste A,10,6,1440,9.634,0.757,hauteur_mm_min,2005-2021,Météo-France",
+        "Poste B,10,6,1440,726,0.815,intensite_mm_h_min,,Annexe",
+    ])
+    table = TableMontana.depuis_csv(f)
+    assert table.postes() == ["Poste A", "Poste B"]
+    assert table.coefficients("Poste B", 10, 30).a == pytest.approx(726 / 60)
+    assert not table.poste_fictif("Poste A")
+
+
+def test_csv_detecte_une_convention_probablement_fausse(tmp_path):
+    f = _csv(tmp_path, ["Poste B,10,6,1440,726,0.815,hauteur_mm_min,,"])
+    with pytest.raises(ValueError, match="intensite_mm_h_min"):
+        TableMontana.depuis_csv(f)
+
+
+def test_csv_valeurs_invalides(tmp_path):
+    with pytest.raises(ValueError, match="b doit"):
+        TableMontana.depuis_csv(_csv(tmp_path, ["P,10,6,1440,9.6,1.2,hauteur_mm_min,,"]))
+    with pytest.raises(ValueError, match="a doit"):
+        TableMontana.depuis_csv(_csv(tmp_path, ["P,10,6,1440,-1,0.7,hauteur_mm_min,,"]))
+
+
+def test_modele_fourni_se_charge_sans_poste():
+    from src.modeles import DATA_DIR
+    assert TableMontana.depuis_csv(DATA_DIR / "montana_modele.csv").postes() == []
+
+
+def test_virgule_decimale_acceptee(tmp_path):
+    table = TableMontana.depuis_csv(_csv(tmp_path, ["P,10,6,1440,\"9,634\",\"0,757\",hauteur_mm_min,,"]))
+    assert table.coefficients("P", 10, 30).a == pytest.approx(9.634)

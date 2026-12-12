@@ -33,6 +33,29 @@ class CoeffMontana:
     source: str = ""
 
 
+CONVENTION_DEFAUT = "hauteur_mm_min"
+CONVENTIONS_MONTANA = {
+    "hauteur_mm_min": "h(mm) = a t^(1-b), t en minutes (fiche Météo-France « formule des hauteurs »)",
+    "intensite_mm_h_min": "i(mm/h) = a t^(-b), t en minutes",
+    "intensite_mm_min_min": "i(mm/min) = a t^(-b), t en minutes",
+    "hauteur_mm_h": "h(mm) = a t^(1-b), t en heures",
+}
+A_MAX_PLAUSIBLE_HAUTEUR = 100.0  # au-delà, a est presque sûrement exprimé en mm/h (convention intensité)
+
+
+def convertir_a_montana(a: float, b: float, convention: str) -> float:
+    """Ramène `a` à la convention interne : h(mm) = a t^(1-b), t en minutes."""
+    if convention == "hauteur_mm_min" or convention == "intensite_mm_min_min":
+        return a
+    if convention == "intensite_mm_h_min":
+        return a / 60.0
+    if convention == "hauteur_mm_h":
+        return a * 60.0 ** (b - 1.0)
+    raise ValueError(
+        f"Convention de Montana inconnue : '{convention}'. Valeurs possibles : {', '.join(CONVENTIONS_MONTANA)}."
+    )
+
+
 class TableMontana:
     """Table des coefficients de Montana, interrogeable par poste, T et durée."""
 
@@ -41,21 +64,44 @@ class TableMontana:
 
     @classmethod
     def depuis_csv(cls, chemin: Path | None = None) -> "TableMontana":
+        """Lit data/montana.csv.
+
+        Colonnes : poste, periode_retour_ans, duree_min_min, duree_max_min, a, b, [convention],
+        periode_reference, source. Les lignes dont a ou b est vide sont ignorées (modèle à remplir
+        progressivement). La colonne `convention` (facultative) permet de saisir (a, b) tels que
+        publiés : ils sont convertis vers h(mm) = a t^(1-b), t en minutes.
+        """
         chemin = chemin or DATA_DIR / "montana.csv"
+        coeffs: list[CoeffMontana] = []
         with open(chemin, newline="", encoding="utf-8") as f:
-            coeffs = [
-                CoeffMontana(
-                    poste=l["poste"],
-                    periode_retour_ans=int(l["periode_retour_ans"]),
-                    duree_min_min=float(l["duree_min_min"]),
-                    duree_max_min=float(l["duree_max_min"]),
-                    a=float(l["a"]),
-                    b=float(l["b"]),
-                    periode_reference=l.get("periode_reference", ""),
-                    source=l.get("source", ""),
+            for numero, l in enumerate(csv.DictReader(f), start=2):
+                if not (l.get("a") or "").strip() or not (l.get("b") or "").strip():
+                    continue
+                convention = (l.get("convention") or "").strip() or CONVENTION_DEFAUT
+                a_saisi, b = float(l["a"].replace(",", ".")), float(l["b"].replace(",", "."))
+                ref = f"{chemin.name}, ligne {numero} (poste {l['poste']})"
+                if not 0 < b < 1:
+                    raise ValueError(f"{ref} : b doit être compris entre 0 et 1 (reçu : {b}).")
+                if a_saisi <= 0:
+                    raise ValueError(f"{ref} : a doit être strictement positif.")
+                if convention == "hauteur_mm_min" and a_saisi > A_MAX_PLAUSIBLE_HAUTEUR:
+                    raise ValueError(
+                        f"{ref} : a = {a_saisi} est trop grand pour la formule des hauteurs (h = a t^(1-b), t en min). "
+                        "S'il s'agit d'une intensité en mm/h (i = a t^-b), renseignez la colonne convention "
+                        "avec « intensite_mm_h_min »."
+                    )
+                coeffs.append(
+                    CoeffMontana(
+                        poste=l["poste"].strip(),
+                        periode_retour_ans=int(l["periode_retour_ans"]),
+                        duree_min_min=float(l["duree_min_min"]),
+                        duree_max_min=float(l["duree_max_min"]),
+                        a=convertir_a_montana(a_saisi, b, convention),
+                        b=b,
+                        periode_reference=(l.get("periode_reference") or "").strip(),
+                        source=(l.get("source") or "").strip(),
+                    )
                 )
-                for l in csv.DictReader(f)
-            ]
         return cls(coeffs)
 
     def postes(self) -> list[str]:
