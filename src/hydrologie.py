@@ -77,6 +77,13 @@ class TableMontana:
             )
         return min(x.duree_min_min for x in c), max(x.duree_max_min for x in c)
 
+    def lignes(self, poste: str, periode_retour_ans: int) -> list[CoeffMontana]:
+        """Coefficients d'un poste et d'une période de retour, triés par durée."""
+        return sorted(
+            (c for c in self._coeffs if c.poste == poste and c.periode_retour_ans == periode_retour_ans),
+            key=lambda c: c.duree_min_min,
+        )
+
     def poste_fictif(self, poste: str) -> bool:
         """Vrai si les coefficients du poste sont marqués fictifs (jeu d'essai)."""
         return any(

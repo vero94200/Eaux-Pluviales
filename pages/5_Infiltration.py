@@ -8,7 +8,7 @@ from src.ouvrages import (
     longueur_tranchee_requise,
     verifier_ouvrage_infiltration,
 )
-from ui_commun import avertissement_montana, barre_laterale, projet_courant, table_montana
+from ui_commun import avertissement_montana, barre_laterale, contexte_projet, projet_courant, table_montana
 
 st.set_page_config(page_title="Infiltration", page_icon="🌱", layout="wide")
 barre_laterale()
@@ -46,6 +46,12 @@ distance_nappe = nappe_saisie if nappe_saisie > 0 else None
 st.caption(f"K de dimensionnement : {k_mm_h / cs:.1f} mm/h ({k_mm_h / cs / 3_600_000:.1e} m/s).")
 for a in avertissements_sol(k_mm_h, distance_nappe):
     st.warning(a)
+
+def sol_courant() -> dict:
+    return {
+        "k_mm_h": k_mm_h, "coeff_securite": cs, "q_fuite_l_s": q_fuite, "distance_nappe_m": distance_nappe,
+    }
+
 
 onglet_tranchee, onglet_voirie = st.tabs(["Tranchée drainante", "Voirie à structure réservoir"])
 
@@ -110,9 +116,14 @@ with onglet_tranchee:
             )
             afficher_resultat(res_tr, "Volume utile de la tranchée")
             st.session_state["resultat_tranchee"] = {
-                "longueur_retenue_m": l_ret, "largeur_m": larg_tr, "hauteur_m": haut_tr,
-                "porosite": porosite_tr, "volume_necessaire_m3": res_tr.volume_necessaire_m3,
-                "vidange_h": res_tr.vidange_h,
+                "contexte": contexte_projet(),
+                "sol": sol_courant(),
+                "surface_active_m2": sa_tr, "largeur_m": larg_tr, "hauteur_m": haut_tr, "porosite": porosite_tr,
+                "longueur_requise_m": l_req, "longueur_retenue_m": l_ret,
+                "volume_necessaire_m3": res_tr.volume_necessaire_m3, "volume_utile_m3": res_tr.volume_utile_m3,
+                "duree_critique_min": res_tr.duree_critique_min, "q_infiltration_l_s": res_tr.q_infiltration_l_s,
+                "vidange_h": res_tr.vidange_h, "conforme": res_tr.conforme,
+                "avertissements": list(res_tr.avertissements),
             }
             st.caption("Prévoir regard de décantation en amont, géotextile, regard de visite et surverse de sécurité.")
 
@@ -162,8 +173,14 @@ with onglet_voirie:
         )
         afficher_resultat(res_v, "Volume utile de la structure")
         st.session_state["resultat_voirie_reservoir"] = {
-            "surface_m2": surf_v, "epaisseur_retenue_cm": e_ret_cm, "porosite": porosite_v,
-            "volume_necessaire_m3": res_v.volume_necessaire_m3, "vidange_h": res_v.vidange_h,
+            "contexte": contexte_projet(),
+            "sol": sol_courant(),
+            "surface_m2": surf_v, "apport_exterieur_m2": apport_v, "cr_surface": cr_v, "porosite": porosite_v,
+            "epaisseur_requise_cm": 100 * e_req, "epaisseur_retenue_cm": e_ret_cm,
+            "volume_necessaire_m3": res_v.volume_necessaire_m3, "volume_utile_m3": res_v.volume_utile_m3,
+            "duree_critique_min": res_v.duree_critique_min, "q_infiltration_l_s": res_v.q_infiltration_l_s,
+            "vidange_h": res_v.vidange_h, "conforme": res_v.conforme,
+            "avertissements": list(res_v.avertissements),
         }
         st.caption(
             "L'épaisseur de structure réservoir est celle de la couche poreuse de stockage ; elle ne remplace pas "

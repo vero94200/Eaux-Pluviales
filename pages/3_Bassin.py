@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from src.ouvrages import diametre_orifice_m, geometrie_bassin, volume_methode_des_pluies
-from ui_commun import avertissement_montana, barre_laterale, projet_courant, table_montana
+from ui_commun import avertissement_montana, barre_laterale, contexte_projet, projet_courant, table_montana
 
 st.set_page_config(page_title="Bassin de rétention", page_icon="🪣", layout="wide")
 barre_laterale()
@@ -99,6 +99,7 @@ if geometrie:
 
 # ---------------- Orifice ----------------
 st.subheader("Ouvrage de régulation (orifice)")
+orifice = None
 if q_fuite > 0:
     charge = st.number_input(
         "Charge maximale au-dessus de l'axe de l'orifice (m)",
@@ -108,6 +109,7 @@ if q_fuite > 0:
         help="Hauteur d'eau au-dessus de l'axe de l'orifice, bassin plein.",
     )
     diametre_mm = 1000 * diametre_orifice_m(q_fuite, charge)
+    orifice = {"charge_m": charge, "diametre_mm": diametre_mm}
     st.metric("Diamètre de l'orifice (μ = 0,6)", f"{diametre_mm:.0f} mm")
     if diametre_mm < 50:
         st.warning(
@@ -121,12 +123,26 @@ if q_fuite > 0:
 else:
     st.info("Débit de fuite nul : pas d'orifice à dimensionner.")
 
-# Mémorisation pour le futur rapport
+# Mémorisation pour la note de calcul
 st.session_state["resultat_bassin"] = {
+    "contexte": contexte_projet(),
+    "q_fuite_l_s": q_fuite,
+    "q_infiltration_l_s": q_infiltration,
+    "q_sortie_l_s": q_sortie,
     "volume_utile_m3": res.volume_utile_m3,
     "duree_critique_min": res.duree_critique_min,
-    "q_sortie_l_s": q_sortie,
     "vidange_h": res.vidange_h,
+    "volume_specifique_m3_ha": res.volume_utile_m3 / ha_actif,
+    "geometrie": None
+    if geometrie is None
+    else {
+        "hauteur_m": hauteur, "talus_h_pour_1v": talus, "rapport_l_l": rapport,
+        "fond_m": [geometrie.longueur_fond_m, geometrie.largeur_fond_m],
+        "miroir_m": [geometrie.longueur_miroir_m, geometrie.largeur_miroir_m],
+        "surface_miroir_m2": geometrie.surface_miroir_m2,
+    },
+    "orifice": orifice,
+    "avertissements": list(res.avertissements),
 }
 
 with st.expander("Méthode et hypothèses"):

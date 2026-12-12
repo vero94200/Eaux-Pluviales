@@ -18,8 +18,9 @@ Utilisez le menu de gauche :
 3. **Bassin** : volume de rétention (méthode des pluies), géométrie, orifice de régulation.
 4. **Réseau** : débits (Caquot), diamètres, vitesses et vérifications par tronçon.
 5. **Infiltration** : tranchées drainantes et voiries à structure réservoir.
+6. **Note de calcul** : export PDF et Excel des résultats.
 
-La page suivante (rapport PDF/Excel) sera ajoutée par étapes.
+Ordre conseillé : Projet, Surfaces, puis les pages de calcul, enfin la note.
 """
 )
 

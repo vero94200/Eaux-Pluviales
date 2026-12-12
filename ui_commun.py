@@ -34,6 +34,18 @@ def projet_courant() -> Projet:
     return st.session_state["projet"]
 
 
+def contexte_projet() -> dict:
+    """Photographie des données du projet au moment d'un calcul (détection de résultats périmés)."""
+    p = projet_courant()
+    return {
+        "poste": p.poste_meteo,
+        "periode_retour_ans": p.periode_retour_ans,
+        "surface_active_m2": round(p.surface_active_m2, 3),
+        "aire_totale_m2": round(p.aire_totale_m2, 3),
+        "debit_fuite_l_s_ha": p.debit_fuite_l_s_ha,
+    }
+
+
 def barre_laterale() -> None:
     """Enregistrement / chargement du projet (fichier JSON sur votre appareil)."""
     projet = projet_courant()
@@ -43,7 +55,7 @@ def barre_laterale() -> None:
         st.download_button(
             "Enregistrer le projet (.json)",
             data=json.dumps(projet.vers_dict(), ensure_ascii=False, indent=2),
-            file_name=f"{_nom_fichier(projet.nom)}.projet.json",
+            file_name=f"{nom_fichier_sur(projet.nom)}.projet.json",
             mime="application/json",
             use_container_width=True,
         )
@@ -66,6 +78,6 @@ def avertissement_montana(poste: str) -> None:
         )
 
 
-def _nom_fichier(nom: str) -> str:
+def nom_fichier_sur(nom: str) -> str:
     propre = "".join(c if c.isalnum() or c in "-_" else "_" for c in nom.strip())
     return propre or "projet"

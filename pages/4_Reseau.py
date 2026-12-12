@@ -8,7 +8,7 @@ from src.tableaux import (
     COL_T_NOM, COL_T_PENTE, COLONNES_TRONCONS,
     lignes_depuis_troncons, troncons_depuis_lignes,
 )
-from ui_commun import avertissement_montana, barre_laterale, materiaux, projet_courant, table_montana
+from ui_commun import avertissement_montana, barre_laterale, contexte_projet, materiaux, projet_courant, table_montana
 
 st.set_page_config(page_title="Réseau", page_icon="🕳️", layout="wide")
 barre_laterale()
@@ -147,7 +147,36 @@ if nb_alertes:
             for a in r.avertissements:
                 st.warning(f"**{r.nom}** : {a}")
 
-st.session_state["resultat_reseau"] = tableau.to_dict("records")
+libelle_mat = {m.code: m.libelle for m in mats}
+st.session_state["resultat_reseau"] = {
+    "contexte": contexte_projet(),
+    "parametres": {
+        "duree_reference_min": duree_ref, "diametre_min_mm": dmin,
+        "vitesse_min_m_s": vmin, "vitesse_max_m_s": vmax,
+    },
+    "entrees": [
+        {
+            "nom": t.nom, "regard_amont": t.regard_amont, "regard_aval": t.regard_aval,
+            "longueur_m": t.longueur_m, "pente_pct": 100 * t.pente_m_m, "aire_propre_m2": t.aire_propre_m2,
+            "cr_propre": t.cr_propre, "materiau": libelle_mat.get(t.materiau, t.materiau),
+            "dn_impose_mm": t.dn_impose_mm,
+        }
+        for t in troncons
+    ],
+    "resultats": [
+        {
+            "nom": r.nom, "aire_cumulee_ha": r.aire_cumulee_ha, "cr_equivalent": r.cr_equivalent,
+            "qp_l_s": 1000 * r.qp_m3_s, "diametre_calcule_mm": r.diametre_calcule_mm, "dn_mm": r.dn_mm,
+            "q_pleine_section_l_s": None if r.q_pleine_section_m3_s is None else 1000 * r.q_pleine_section_m3_s,
+            "taux_pct": None if r.taux_remplissage is None else 100 * r.taux_remplissage,
+            "vitesse_pleine_section_m_s": r.vitesse_pleine_section_m_s,
+            "vitesse_qp_m_s": r.vitesse_qp_m_s, "statut": r.statut,
+        }
+        for r in rt
+    ],
+    "avertissements": [(r.nom, a) for r in rt for a in r.avertissements],
+    "exutoires": list(resultat.exutoires),
+}
 
 with st.expander("Méthode et hypothèses"):
     st.markdown(
