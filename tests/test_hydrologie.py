@@ -67,7 +67,20 @@ def test_table_poste_inconnu():
 
 def test_chargement_csv():
     table = TableMontana.depuis_csv()
-    assert "EXEMPLE_FICTIF" in table.postes()
+    assert "Nantes-Bouguenais" in table.postes()
+    assert not table.poste_fictif("Nantes-Bouguenais")
+
+
+def test_coefficients_nantes_csv():
+    """Les coefficients réels de Nantes (tableaux 2 et 3 de la fiche Montana) sont chargés."""
+    table = TableMontana.depuis_csv()
+    c = table.coefficients("Nantes-Bouguenais", 10, 30)
+    assert (c.a, c.b) == (5.053, 0.617)
+    # à la limite des deux plages : 360 min relève du tableau 2 (6 mn - 6 h)
+    c = table.coefficients("Nantes-Bouguenais", 100, 360)
+    assert (c.a, c.b) == (9.658, 0.605)
+    c = table.coefficients("Nantes-Bouguenais", 100, 360.1)
+    assert (c.a, c.b) == (44.148, 0.901)
 
 
 # ---------------- Rationnelle ----------------
@@ -154,7 +167,7 @@ def test_caquot_entrees_invalides():
 
 
 def test_poste_fictif():
-    table = TableMontana.depuis_csv()
+    table = TableMontana([CoeffMontana("EXEMPLE_FICTIF", 10, 6, 60, 5.0, 0.6)])
     assert table.poste_fictif("EXEMPLE_FICTIF")
     reel = TableMontana([CoeffMontana("Nantes", 10, 6, 60, 5.0, 0.6, source="Météo-France")])
     assert not reel.poste_fictif("Nantes")

@@ -15,7 +15,7 @@ TABLE = TableMontana.depuis_csv()
 
 def projet_exemple() -> Projet:
     return Projet(
-        "Lotissement Test & Co <A>", "EXEMPLE_FICTIF", 10, 3.0,
+        "Lotissement Test & Co <A>", "Nantes-Bouguenais", 10, 3.0,
         surfaces=[Surface("Voirie", 6000, 0.9), Surface("Espaces verts", 4000, 0.2)],
         troncons=[
             Troncon("T1", "R1", "R3", 200, 0.010, 12_000, 0.85, "beton"),
@@ -81,8 +81,10 @@ def test_pdf_projet_seul():
     assert pdf.startswith(b"%PDF")
     texte = texte_pdf(pdf)
     assert "Note de calcul" in texte
-    assert "FICTIFS" in texte  # bandeau d'avertissement
     assert "Voirie" in texte
+    d = donnees(projet_exemple(), avec_resultats=False)
+    d.montana_fictif = True  # poste fictif : le bandeau d'avertissement doit apparaître
+    assert "FICTIFS" in texte_pdf(generer_pdf(d))
 
 
 def test_pdf_complet_contient_toutes_les_sections():
@@ -105,7 +107,11 @@ def test_excel_structure_et_formules():
     ws = wb["Surfaces"]
     assert ws["D2"].value == "=B2*C2"
     assert ws["B4"].value == "=SUM(B2:B3)"
-    assert "FICTIFS" in wb["Synthèse"]["A2"].value
+    assert "FICTIFS" not in (wb["Synthèse"]["A2"].value or "")  # coefficients réels de Nantes
+    d = donnees(projet_exemple(), avec_resultats=False)
+    d.montana_fictif = True
+    wb_fictif = load_workbook(io.BytesIO(generer_excel(d)))
+    assert "FICTIFS" in wb_fictif["Synthèse"]["A2"].value
     reseau = wb["Réseau"]
     assert reseau.max_row >= 4 and reseau["A2"].value == "T1"
 

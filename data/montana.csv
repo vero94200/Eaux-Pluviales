@@ -1,3 +1,13 @@
 poste,periode_retour_ans,duree_min_min,duree_max_min,a,b,convention,periode_reference,source
-EXEMPLE_FICTIF,10,6,360,5.000,0.600,hauteur_mm_min,n/a,VALEURS FICTIVES POUR TESTS - a remplacer par les coefficients Meteo-France
-EXEMPLE_FICTIF,10,360,1440,12.000,0.750,hauteur_mm_min,n/a,VALEURS FICTIVES POUR TESTS - a remplacer par les coefficients Meteo-France
+Nantes-Bouguenais,5,6,360,3.871,0.607,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 2 : de 6 mn à 6 heures"
+Nantes-Bouguenais,10,6,360,5.053,0.617,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 2 : de 6 mn à 6 heures"
+Nantes-Bouguenais,20,6,360,6.323,0.619,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 2 : de 6 mn à 6 heures"
+Nantes-Bouguenais,30,6,360,7.082,0.617,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 2 : de 6 mn à 6 heures"
+Nantes-Bouguenais,50,6,360,8.151,0.614,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 2 : de 6 mn à 6 heures"
+Nantes-Bouguenais,100,6,360,9.658,0.605,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 2 : de 6 mn à 6 heures"
+Nantes-Bouguenais,5,360,1440,5.47,0.697,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 3 : de 6 heures à 24 heures"
+Nantes-Bouguenais,10,360,1440,8.365,0.735,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 3 : de 6 heures à 24 heures"
+Nantes-Bouguenais,20,360,1440,13.182,0.778,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 3 : de 6 heures à 24 heures"
+Nantes-Bouguenais,30,360,1440,17.544,0.807,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 3 : de 6 heures à 24 heures"
+Nantes-Bouguenais,50,360,1440,25.555,0.845,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 3 : de 6 heures à 24 heures"
+Nantes-Bouguenais,100,360,1440,44.148,0.901,hauteur_mm_min,,"Coefficients de Montana - Nantes, tableau 3 : de 6 heures à 24 heures"
