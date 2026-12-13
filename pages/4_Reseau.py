@@ -6,7 +6,7 @@ from src.reseau import ErreurReseau, ParametresReseau, calculer_reseau
 from src.tableaux import (
     COL_T_AIRE, COL_T_AMONT, COL_T_AVAL, COL_T_CR, COL_T_DN, COL_T_LONG, COL_T_MAT,
     COL_T_NOM, COL_T_PENTE, COLONNES_TRONCONS,
-    lignes_depuis_troncons, troncons_depuis_lignes,
+    lignes_depuis_troncons, reporter_cotes, troncons_depuis_lignes,
 )
 from ui_commun import avertissement_montana, barre_laterale, contexte_projet, materiaux, projet_courant, table_montana
 
@@ -74,7 +74,7 @@ edite = st.data_editor(
 troncons, erreurs = troncons_depuis_lignes(edite.to_dict("records"), mats, cr_defaut=projet.cr_moyen)
 for e in erreurs:
     st.error(e)
-projet.troncons = troncons
+projet.troncons = reporter_cotes(troncons, projet.troncons)
 
 if erreurs or not troncons:
     if not troncons and not erreurs:

@@ -43,6 +43,8 @@ def contexte_projet() -> dict:
         "surface_active_m2": round(p.surface_active_m2, 3),
         "aire_totale_m2": round(p.aire_totale_m2, 3),
         "debit_fuite_l_s_ha": p.debit_fuite_l_s_ha,
+        "signature_reseau": p.signature_reseau(),
+        "signature_cotes": p.signature_cotes(),
     }
 
 

@@ -104,6 +104,9 @@ class Troncon:
     cr_propre: float = 0.0
     materiau: str = "beton"
     dn_impose_mm: float | None = None
+    cote_tn_amont_m: float | None = None  # terrain naturel au regard amont (m NGF)
+    cote_tn_aval_m: float | None = None  # terrain naturel au regard aval (m NGF)
+    cote_radier_amont_m: float | None = None  # radier amont imposé (m NGF) ; sinon calage automatique
 
     def __post_init__(self) -> None:
         if self.longueur_m <= 0:
@@ -128,11 +131,29 @@ class Troncon:
             "cr_propre": self.cr_propre,
             "materiau": self.materiau,
             "dn_impose_mm": self.dn_impose_mm,
+            "cote_tn_amont_m": self.cote_tn_amont_m,
+            "cote_tn_aval_m": self.cote_tn_aval_m,
+            "cote_radier_amont_m": self.cote_radier_amont_m,
         }
+
+    def signature_hydraulique(self) -> tuple:
+        """Champs qui influencent débits et diamètres (hors cotes)."""
+        return (
+            self.nom, self.regard_amont, self.regard_aval, self.longueur_m, self.pente_m_m,
+            self.aire_propre_m2, self.cr_propre, self.materiau, self.dn_impose_mm,
+        )
+
+    def signature_cotes(self) -> tuple:
+        return (self.cote_tn_amont_m, self.cote_tn_aval_m, self.cote_radier_amont_m)
 
     @classmethod
     def depuis_dict(cls, d: dict) -> "Troncon":
         dn = d.get("dn_impose_mm")
+
+        def _f(cle):
+            v = d.get(cle)
+            return None if v is None else float(v)
+
         return cls(
             nom=str(d["nom"]),
             regard_amont=str(d["regard_amont"]),
@@ -143,6 +164,9 @@ class Troncon:
             cr_propre=float(d.get("cr_propre", 0.0)),
             materiau=str(d.get("materiau", "beton")),
             dn_impose_mm=None if dn is None else float(dn),
+            cote_tn_amont_m=_f("cote_tn_amont_m"),
+            cote_tn_aval_m=_f("cote_tn_aval_m"),
+            cote_radier_amont_m=_f("cote_radier_amont_m"),
         )
 
 
@@ -204,3 +228,10 @@ class Projet:
             surfaces=[Surface.depuis_dict(x) for x in d.get("surfaces", [])],
             troncons=[Troncon.depuis_dict(x) for x in d.get("troncons", [])],
         )
+
+    def signature_reseau(self) -> str:
+        """Empreinte des données hydrauliques des tronçons (pour détecter un résultat périmé)."""
+        return repr([t.signature_hydraulique() for t in self.troncons])
+
+    def signature_cotes(self) -> str:
+        return repr([(t.nom, t.signature_cotes()) for t in self.troncons])

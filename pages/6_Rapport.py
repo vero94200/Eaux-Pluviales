@@ -1,7 +1,8 @@
 import streamlit as st
 
 from src.rapport import (
-    CLES_CONTEXTE_BASE, CLES_CONTEXTE_BASSIN, DonneesRapport, ecarts_contexte, generer_excel, generer_pdf,
+    CLES_CONTEXTE_BASSIN, CLES_CONTEXTE_BASE, CLES_CONTEXTE_PROFILS, CLES_CONTEXTE_RESEAU,
+    DonneesRapport, ecarts_contexte, generer_excel, generer_pdf,
 )
 from ui_commun import (
     avertissement_montana, barre_laterale, contexte_projet, nom_fichier_sur, projet_courant, table_montana,
@@ -17,7 +18,7 @@ st.title("📄 Note de calcul")
 avertissement_montana(projet.poste_meteo)
 st.write(
     "Génère la note de calcul (PDF) et le classeur Excel à partir des résultats calculés dans les pages "
-    "**Bassin**, **Réseau** et **Infiltration** pendant cette session."
+    "**Bassin**, **Réseau**, **Profils en long** et **Infiltration** pendant cette session."
 )
 
 # ---------------- En-tête ----------------
@@ -30,13 +31,15 @@ indice = c4.text_input("Indice", value="A")
 # ---------------- Sections disponibles ----------------
 SECTIONS = [
     ("bassin", "Bassin de rétention", "resultat_bassin", "Bassin", CLES_CONTEXTE_BASSIN),
-    ("reseau", "Réseau de canalisations", "resultat_reseau", "Réseau", CLES_CONTEXTE_BASE),
+    ("reseau", "Réseau de canalisations", "resultat_reseau", "Réseau", CLES_CONTEXTE_RESEAU),
+    ("profils", "Profils en long", "resultat_profils", "Profils en long", CLES_CONTEXTE_PROFILS),
     ("tranchee", "Tranchée drainante", "resultat_tranchee", "Infiltration", CLES_CONTEXTE_BASE),
     ("voirie", "Voirie à structure réservoir", "resultat_voirie_reservoir", "Infiltration", CLES_CONTEXTE_BASE),
 ]
 NOMS_CHAMPS = {
     "poste": "poste pluviométrique", "periode_retour_ans": "période de retour",
     "surface_active_m2": "surface active", "debit_fuite_l_s_ha": "débit de fuite spécifique",
+    "signature_reseau": "tronçons du réseau", "signature_cotes": "cotes des tronçons",
 }
 
 st.subheader("Contenu de la note")
@@ -72,6 +75,7 @@ donnees = DonneesRapport(
     indice=indice,
     bassin=inclus["bassin"],
     reseau=inclus["reseau"],
+    profils=inclus["profils"],
     tranchee=inclus["tranchee"],
     voirie=inclus["voirie"],
 )

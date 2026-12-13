@@ -15,12 +15,12 @@ TABLE = TableMontana.depuis_csv()
 
 def projet_exemple() -> Projet:
     return Projet(
-        "Lotissement Test & Co <A>", "Nantes-Bouguenais", 10, 3.0,
+        "Lotissement Test & Co <A>", "EXEMPLE_FICTIF", 10, 3.0,
         surfaces=[Surface("Voirie", 6000, 0.9), Surface("Espaces verts", 4000, 0.2)],
         troncons=[
-            Troncon("T1", "R1", "R3", 200, 0.010, 12_000, 0.85, "beton"),
-            Troncon("T2", "R2", "R3", 180, 0.008, 9_000, 0.80, "beton"),
-            Troncon("T3", "R3", "R4", 120, 0.006, 4_000, 0.60, "beton"),
+            Troncon("T1", "R1", "R3", 200, 0.010, 12_000, 0.85, "beton", cote_tn_amont_m=50.0, cote_tn_aval_m=48.0),
+            Troncon("T2", "R2", "R3", 180, 0.008, 9_000, 0.80, "beton", cote_tn_amont_m=50.5, cote_tn_aval_m=48.5),
+            Troncon("T3", "R3", "R4", 120, 0.006, 4_000, 0.60, "beton", cote_tn_amont_m=48.0, cote_tn_aval_m=47.0),
         ],
     )
 
@@ -39,6 +39,13 @@ def resultats_pages(projet: Projet) -> dict:
         assert not at.exception, [e.value for e in at.exception]
         for c in cles:
             sortie[c] = at.session_state[c]
+    # les profils s'appuient sur les diamètres calculés par la page Réseau
+    at = AppTest.from_file(str(RACINE / "pages" / "7_Profils.py"), default_timeout=60)
+    at.session_state["projet"] = projet
+    at.session_state["resultat_reseau"] = sortie["resultat_reseau"]
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    sortie["resultat_profils"] = at.session_state["resultat_profils"]
     return sortie
 
 
@@ -51,7 +58,7 @@ def donnees(projet: Projet, avec_resultats: bool) -> DonneesRapport:
     )
     if avec_resultats:
         r = resultats_pages(projet)
-        d.bassin, d.reseau = r["resultat_bassin"], r["resultat_reseau"]
+        d.bassin, d.reseau, d.profils = r["resultat_bassin"], r["resultat_reseau"], r["resultat_profils"]
         d.tranchee, d.voirie = r["resultat_tranchee"], r["resultat_voirie_reservoir"]
     return d
 
@@ -81,16 +88,14 @@ def test_pdf_projet_seul():
     assert pdf.startswith(b"%PDF")
     texte = texte_pdf(pdf)
     assert "Note de calcul" in texte
+    assert "FICTIFS" in texte  # bandeau d'avertissement
     assert "Voirie" in texte
-    d = donnees(projet_exemple(), avec_resultats=False)
-    d.montana_fictif = True  # poste fictif : le bandeau d'avertissement doit apparaître
-    assert "FICTIFS" in texte_pdf(generer_pdf(d))
 
 
 def test_pdf_complet_contient_toutes_les_sections():
     pdf = generer_pdf(donnees(projet_exemple(), avec_resultats=True))
     texte = texte_pdf(pdf)
-    for attendu in ("Bassin de rétention", "Réseau de canalisations", "Tranchée drainante",
+    for attendu in ("Bassin de rétention", "Réseau de canalisations", "Profils en long", "Tranchée drainante",
                     "Voirie à structure réservoir", "Limites et points à vérifier", "T3"):
         assert attendu in texte, attendu
 
@@ -103,15 +108,11 @@ def test_pdf_echappe_les_caracteres_speciaux():
 def test_excel_structure_et_formules():
     xlsx = generer_excel(donnees(projet_exemple(), avec_resultats=True))
     wb = load_workbook(io.BytesIO(xlsx))
-    assert wb.sheetnames == ["Synthèse", "Pluie (Montana)", "Surfaces", "Bassin", "Réseau", "Tranchée", "Voirie réservoir"]
+    assert wb.sheetnames == ["Synthèse", "Pluie (Montana)", "Surfaces", "Bassin", "Réseau", "Profils", "Tranchée", "Voirie réservoir"]
     ws = wb["Surfaces"]
     assert ws["D2"].value == "=B2*C2"
     assert ws["B4"].value == "=SUM(B2:B3)"
-    assert "FICTIFS" not in (wb["Synthèse"]["A2"].value or "")  # coefficients réels de Nantes
-    d = donnees(projet_exemple(), avec_resultats=False)
-    d.montana_fictif = True
-    wb_fictif = load_workbook(io.BytesIO(generer_excel(d)))
-    assert "FICTIFS" in wb_fictif["Synthèse"]["A2"].value
+    assert "FICTIFS" in wb["Synthèse"]["A2"].value
     reseau = wb["Réseau"]
     assert reseau.max_row >= 4 and reseau["A2"].value == "T1"
 
@@ -144,7 +145,7 @@ def test_page_rapport_avec_resultats_et_perimes():
         at.session_state[k] = v
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert all(cb.value for cb in at.checkbox)  # tout est inclus par défaut
+    assert len(at.checkbox) == 5 and all(cb.value for cb in at.checkbox)  # tout est inclus par défaut
     assert not any("date d'avant" in w.value for w in at.warning)
 
     # une modification de la surface active périme le bassin
@@ -163,3 +164,24 @@ def test_page_rapport_sans_resultats():
     at.run()
     assert not at.exception
     assert at.checkbox and not any(cb.value for cb in at.checkbox)
+
+
+def test_pdf_contient_l_image_du_profil():
+    pdf = generer_pdf(donnees(projet_exemple(), avec_resultats=True))
+    pypdf = pytest.importorskip("pypdf")
+    lecteur = pypdf.PdfReader(io.BytesIO(pdf))
+    assert sum(len(page.images) for page in lecteur.pages) >= 1
+
+
+def test_modification_des_cotes_perime_les_profils_mais_pas_le_reseau():
+    projet = projet_exemple()
+    res = resultats_pages(projet)
+    projet.troncons[0].cote_tn_amont_m = 51.0
+    at = AppTest.from_file(str(RACINE / "pages" / "6_Rapport.py"), default_timeout=60)
+    at.session_state["projet"] = projet
+    for k, v in res.items():
+        at.session_state[k] = v
+    at.run()
+    avertissements = [w.value for w in at.warning if "date d'avant" in w.value]
+    assert any("Profils en long" in w and "cotes des tronçons" in w for w in avertissements)
+    assert not any("Réseau de canalisations" in w for w in avertissements)

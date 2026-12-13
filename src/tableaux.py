@@ -174,3 +174,19 @@ def troncons_depuis_lignes(
         except ValueError as e:
             erreurs.append(f"Ligne {i} : {e}")
     return troncons, erreurs
+
+
+def reporter_cotes(nouveaux: list[Troncon], anciens: list[Troncon]) -> list[Troncon]:
+    """Reprend les cotes (TN, radier) des anciens tronçons de même nom.
+
+    Le tableau de la page Réseau ne contient pas les cotes : sans ce report, elles seraient perdues
+    à chaque recalcul.
+    """
+    par_nom = {t.nom: t for t in anciens}
+    for t in nouveaux:
+        a = par_nom.get(t.nom)
+        if a is not None:
+            t.cote_tn_amont_m = a.cote_tn_amont_m
+            t.cote_tn_aval_m = a.cote_tn_aval_m
+            t.cote_radier_amont_m = a.cote_radier_amont_m
+    return nouveaux

@@ -35,6 +35,7 @@ class DonneesRapport:
     reseau: dict | None = None
     tranchee: dict | None = None
     voirie: dict | None = None
+    profils: dict | None = None
 
     @property
     def debit_fuite_autorise_l_s(self) -> float:
@@ -43,6 +44,8 @@ class DonneesRapport:
 
 CLES_CONTEXTE_BASE = ("poste", "periode_retour_ans")
 CLES_CONTEXTE_BASSIN = CLES_CONTEXTE_BASE + ("surface_active_m2", "debit_fuite_l_s_ha")
+CLES_CONTEXTE_RESEAU = CLES_CONTEXTE_BASE + ("signature_reseau",)
+CLES_CONTEXTE_PROFILS = CLES_CONTEXTE_RESEAU + ("signature_cotes",)
 
 
 def ecarts_contexte(contexte_calcul: dict, contexte_actuel: dict, cles: tuple[str, ...]) -> list[str]:
@@ -86,7 +89,7 @@ def generer_pdf(d: DonneesRapport) -> bytes:
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import cm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     styles = getSampleStyleSheet()
     normal = ParagraphStyle("n", parent=styles["BodyText"], fontSize=9, leading=12)
@@ -255,6 +258,38 @@ def generer_pdf(d: DonneesRapport) -> bytes:
         if r["avertissements"]:
             el.append(P("Points de vigilance", h2))
             for nom, a in r["avertissements"]:
+                el.append(P(f"{nom} : {a}", petit))
+
+    # ---- profils en long
+    if d.profils:
+        pr = d.profils
+        el.append(P(f"{n}. Profils en long", h1)); n += 1
+        prm = pr["parametres"]
+        el.append(P(
+            "Cotes en m NGF. Radier aval = radier amont - pente x longueur. Tête de réseau : radier amont calé sur la "
+            "couverture minimale ; aval d'un regard : calage en clé sur le tronçon amont le plus bas, sauf radier imposé. "
+            "Couverture mesurée à la clé intérieure (DN assimilé au diamètre intérieur).", normal))
+        el.append(P(
+            f"Paramètres : couverture minimale {fmt(prm['couverture_min_m'], 2)} m ; profondeur maximale "
+            f"{fmt(prm['profondeur_max_m'], 2)} m ; chute maximale {fmt(prm['chute_max_m'], 2)} m ; milieu récepteur "
+            + (fmt(prm['cote_exutoire_m'], 2, "m NGF") if prm.get("cote_exutoire_m") is not None else "non renseigné") + ".", petit))
+        el.append(Spacer(1, 4))
+        el.append(tableau(
+            ["Tronçon", "DN (mm)", "TN amont", "TN aval", "Radier amont", "Radier aval", "Prof. amont", "Prof. aval",
+             "Couv. amont", "Couv. aval", "Chute aval"],
+            [[x["nom"], fmt(x["dn_mm"], 0), fmt(x["tn_amont_m"], 2), fmt(x["tn_aval_m"], 2),
+              fmt(x["radier_amont_m"], 2) + (" (imposé)" if x["radier_impose"] else ""), fmt(x["radier_aval_m"], 2),
+              fmt(x["profondeur_amont_m"], 2), fmt(x["profondeur_aval_m"], 2), fmt(x["couverture_amont_m"], 2),
+              fmt(x["couverture_aval_m"], 2), fmt(x["chute_aval_m"], 2)] for x in pr["lignes"]],
+            largeurs=[1.4 * cm, 1.1 * cm, 1.4 * cm, 1.4 * cm, 2.1 * cm, 1.5 * cm, 1.4 * cm, 1.4 * cm, 1.5 * cm, 1.5 * cm, 1.4 * cm],
+        ))
+        for titre_img, png in pr.get("images", []):
+            el.append(Spacer(1, 6))
+            el.append(P(titre_img, h2))
+            el.append(Image(io.BytesIO(png), width=17 * cm, height=17 * cm * 4.6 / 10))
+        if pr["avertissements"]:
+            el.append(P("Points de vigilance", h2))
+            for nom, a in pr["avertissements"]:
                 el.append(P(f"{nom} : {a}", petit))
 
     # ---- infiltration
@@ -463,6 +498,27 @@ def generer_excel(d: DonneesRapport) -> bytes:
                 ws.cell(row=base + k, column=1, value=nom)
                 ws.cell(row=base + k, column=2, value=a)
         largeurs(ws, [10, 12, 12, 12, 10, 14, 10, 18, 12, 14, 8, 10, 12, 12, 16, 10, 16, 12, 12])
+
+    # ---- Profils
+    if d.profils:
+        ws = feuille("Profils")
+        cols = ["Tronçon", "DN (mm)", "TN amont", "TN aval", "Radier amont", "Radier imposé", "Radier aval",
+                "Profondeur amont", "Profondeur aval", "Couverture amont", "Couverture aval", "Chute au regard aval", "Statut"]
+        ecrire_entete(ws, 1, cols)
+        for i, x in enumerate(d.profils["lignes"], start=2):
+            for j, v in enumerate([
+                x["nom"], x["dn_mm"], x["tn_amont_m"], x["tn_aval_m"], x["radier_amont_m"],
+                "oui" if x["radier_impose"] else "non", x["radier_aval_m"], x["profondeur_amont_m"],
+                x["profondeur_aval_m"], x["couverture_amont_m"], x["couverture_aval_m"], x["chute_aval_m"], x["statut"],
+            ], start=1):
+                ws.cell(row=i, column=j, value=v)
+        base = len(d.profils["lignes"]) + 4
+        if d.profils["avertissements"]:
+            ws.cell(row=base - 1, column=1, value="Points de vigilance").font = gras
+            for k, (nom, a) in enumerate(d.profils["avertissements"]):
+                ws.cell(row=base + k, column=1, value=nom)
+                ws.cell(row=base + k, column=2, value=a)
+        largeurs(ws, [10, 9, 10, 10, 13, 13, 12, 16, 15, 16, 15, 18, 12])
 
     # ---- Infiltration
     for cle, nom_f in (("tranchee", "Tranchée"), ("voirie", "Voirie réservoir")):
