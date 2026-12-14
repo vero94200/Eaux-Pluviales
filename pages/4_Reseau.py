@@ -369,6 +369,45 @@ st.session_state["resultat_reseau"] = {
 with st.expander("Méthode et hypothèses"):
     st.markdown(
         """
+if projet.troncons:
+    st.divider()
+    st.subheader("📤 Exporter le réseau")
+
+    # Préparation du CSV (avec point-virgule ';' et encodage UTF-8 BOM pour ouverture directe dans Excel)
+    buf = io.StringIO()
+    colonnes = [
+        "nom", "regard_amont", "regard_aval", "longueur_m", "pente_m_m",
+        "aire_propre_m2", "cr_propre", "materiau", "dn_impose_mm",
+        "cote_tn_amont_m", "cote_tn_aval_m", "cote_radier_amont_m",
+    ]
+    writer = csv.DictWriter(buf, fieldnames=colonnes, delimiter=";")
+    writer.writeheader()
+    for t in projet.troncons:
+        # Remplace les valeurs None par des cellules vides
+        ligne = {k: ("" if v is None else v) for k, v in t.vers_dict().items()}
+        writer.writerow(ligne)
+
+    csv_export = buf.getvalue().encode("utf-8-sig")
+    json_export = json.dumps([t.vers_dict() for t in projet.troncons], ensure_ascii=False, indent=2)
+
+    col_csv, col_json, _ = st.columns([1, 1, 2])
+    with col_csv:
+        st.download_button(
+            label="📊 Exporter en CSV (Excel)",
+            data=csv_export,
+            file_name="reseau_ep.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+    with col_json:
+        st.download_button(
+            label="🗂️ Exporter en JSON",
+            data=json_export,
+            file_name="reseau_ep.json",
+            mime="application/json",
+            use_container_width=True,
+        )
+
 - **Débits** : méthode superficielle de Caquot (IT 77-284). Chaque tronçon forme un bassin élémentaire
   (aire propre, pente et longueur du tronçon). Les bassins amont sont assemblés **en parallèle**
   (A = ΣA ; C pondéré par les aires ; I pondérée par les débits ; L du cheminement le plus long),
