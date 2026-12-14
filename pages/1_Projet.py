@@ -19,7 +19,7 @@ if not postes:
 col1, col2 = st.columns(2)
 with col1:
     idx_poste = postes.index(projet.poste_meteo) if projet.poste_meteo in postes else 0
-    projet.poste_meteo = st.selectbox("Poste pluviométrique (Météo-France)", postes, index=idx_poste)
+    projet.poste_meteo = st.selectbox("Poste pluviométrique", postes, index=idx_poste)
 with col2:
     periodes = table.periodes(projet.poste_meteo)
     idx_t = periodes.index(projet.periode_retour_ans) if projet.periode_retour_ans in periodes else 0
