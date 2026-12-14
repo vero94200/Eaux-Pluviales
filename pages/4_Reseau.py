@@ -150,97 +150,7 @@ if cle_init not in st.session_state:
     st.session_state[cle_init] = pd.DataFrame(
         lignes_depuis_troncons(projet.troncons, mats), columns=COLONNES_TRONCONS
     )
-
     
-    # 1. Téléchargement d'un modèle CSV conforme à Troncon.vers_dict()
-    modele_csv = (
-        "nom,regard_amont,regard_aval,longueur_m,pente_m_m,aire_propre_m2,cr_propre,materiau,dn_impose_mm,cote_tn_amont_m,cote_tn_aval_m,cote_radier_amont_m\n"
-        "T1,R1,R2,35.0,0.012,1200,0.85,beton,,45.50,45.10,44.10\n"
-        "T2,R2,EXUTOIRE,42.0,0.008,850,0.80,pvc,300,45.10,44.75,\n"
-    )
-    st.download_button(
-        label="📄 Télécharger un modèle CSV",
-        data=modele_csv,
-        file_name="modele_troncons_ep.csv",
-        mime="text/csv",
-    )
-
-    # 2. Sélecteur de fichier
-    fichier_reseau = st.file_uploader(
-        "Sélectionner un fichier réseau (.csv ou .json)",
-        type=["csv", "json"],
-        key="upload_reseau_ep",
-    )
-
-    if fichier_reseau is not None:
-        try:
-            troncons_importes: list[Troncon] = []
-
-            if fichier_reseau.name.lower().endswith(".csv"):
-                contenu = fichier_reseau.getvalue().decode("utf-8-sig")
-                # Détection automatique du séparateur (, ou ;)
-                dialecte = csv.Sniffer().sniff(contenu[:2048], delimiters=",;")
-                lecteur = csv.DictReader(io.StringIO(contenu), dialect=dialecte)
-
-                for ligne in lecteur:
-                    # Ignore les lignes vides
-                    if not (ligne.get("nom") or "").strip():
-                        continue
-                    # Nettoyage : chaînes vides -> None et virgules décimales -> points
-                    d_propre = {}
-                    for k, v in ligne.items():
-                        if k is None:
-                            continue
-                        val = (v or "").strip()
-                        if val == "":
-                            d_propre[k.strip()] = None
-                        elif k.strip() not in {"nom", "regard_amont", "regard_aval", "materiau"}:
-                            d_propre[k.strip()] = val.replace(",", ".")
-                        else:
-                            d_propre[k.strip()] = val
-
-                    # Valeurs par défaut si colonnes optionnelles absentes
-                    if d_propre.get("aire_propre_m2") is None:
-                        d_propre["aire_propre_m2"] = 0.0
-                    if d_propre.get("cr_propre") is None:
-                        d_propre["cr_propre"] = 0.0
-                    if not d_propre.get("materiau"):
-                        d_propre["materiau"] = "beton"
-
-                    troncons_importes.append(Troncon.depuis_dict(d_propre))
-
-            else:
-                donnees = json.load(fichier_reseau)
-                # Accepte soit un export complet de projet (.projet.json), soit une liste de tronçons
-                if isinstance(donnees, dict) and "troncons" in donnees:
-                    liste_brute = donnees["troncons"]
-                elif isinstance(donnees, list):
-                    liste_brute = donnees
-                else:
-                    raise ValueError("Le JSON doit contenir une liste de tronçons ou une clé 'troncons'.")
-
-                troncons_importes = [Troncon.depuis_dict(item) for item in liste_brute]
-
-            if not troncons_importes:
-                st.warning("Aucun tronçon valide trouvé dans le fichier.")
-            else:
-                st.success(f"**{len(troncons_importes)} tronçon(s)** prêt(s) à être importé(s).")
-                col1, col2 = st.columns(2)
-                with col1:
-                    if st.button("🔄 Remplacer le réseau actuel", use_container_width=True):
-                        projet.troncons = troncons_importes
-                        st.session_state["version_editeur"] = st.session_state.get("version_editeur", 0) + 1
-                        st.rerun()
-                with col2:
-                    if st.button("➕ Ajouter à la suite du réseau", use_container_width=True):
-                        projet.troncons.extend(troncons_importes)
-                        st.session_state["version_editeur"] = st.session_state.get("version_editeur", 0) + 1
-                        st.rerun()
-
-        except Exception as e:
-            st.error(f"Erreur lors de la lecture du réseau : {e}")
-
-
 edite = st.data_editor(
     st.session_state[cle_init],
     num_rows="dynamic",
@@ -365,15 +275,30 @@ st.session_state["resultat_reseau"] = {
     "avertissements": [(r.nom, a) for r in rt for a in r.avertissements],
     "exutoires": list(resultat.exutoires),
 }
-
 with st.expander("Méthode et hypothèses"):
     st.markdown(
         """
+- **Débits** : méthode superficielle de Caquot (IT 77-284). Chaque tronçon forme un bassin élémentaire
+  (aire propre, pente et longueur du tronçon). Les bassins amont sont assemblés **en parallèle**
+  (A = ΣA ; C pondéré par les aires ; I pondérée par les débits ; L du cheminement le plus long),
+  puis **en série** avec le bassin propre du tronçon (I = [ΣL / Σ(L/√I)]² ; L = ΣL).
+- **Longueur** : à saisir comme celle du plus long cheminement hydraulique du bassin (ruissellement de surface compris) ;
+  une longueur trop courte donne un bassin « ramassé » et majore le débit (coefficient d'allongement m).
+- **Prudence** : le débit d'un tronçon n'est jamais inférieur à celui de ses tronçons amont.
+- **Diamètre** : plus petit diamètre normalisé dont la capacité **à pleine section** (Manning-Strickler)
+  atteint Qp, avec un diamètre minimal ; il ne diminue pas vers l'aval.
+- **Vitesses** : seuils d'autocurage et d'érosion paramétrables, appliqués à pleine section.
+- **Limites** : réseau ramifié uniquement (pas de maille ni de divergence) ; pas de remous ni de
+  mise en charge calculée ; le DN est assimilé au diamètre intérieur (vérifier les diamètres
+  intérieurs réels des tuyaux PVC, PEHD, fonte) ; cotes et profondeurs non encore traitées.
+- Les formules d'assemblage et les seuils sont à **valider** sur un dossier de référence avant usage réel.
+"""
+    )
+
 if projet.troncons:
     st.divider()
     st.subheader("📤 Exporter le réseau")
 
-    # Préparation du CSV (avec point-virgule ';' et encodage UTF-8 BOM pour ouverture directe dans Excel)
     buf = io.StringIO()
     colonnes = [
         "nom", "regard_amont", "regard_aval", "longueur_m", "pente_m_m",
@@ -383,7 +308,6 @@ if projet.troncons:
     writer = csv.DictWriter(buf, fieldnames=colonnes, delimiter=";")
     writer.writeheader()
     for t in projet.troncons:
-        # Remplace les valeurs None par des cellules vides
         ligne = {k: ("" if v is None else v) for k, v in t.vers_dict().items()}
         writer.writerow(ligne)
 
@@ -407,20 +331,3 @@ if projet.troncons:
             mime="application/json",
             use_container_width=True,
         )
-
-- **Débits** : méthode superficielle de Caquot (IT 77-284). Chaque tronçon forme un bassin élémentaire
-  (aire propre, pente et longueur du tronçon). Les bassins amont sont assemblés **en parallèle**
-  (A = ΣA ; C pondéré par les aires ; I pondérée par les débits ; L du cheminement le plus long),
-  puis **en série** avec le bassin propre du tronçon (I = [ΣL / Σ(L/√I)]² ; L = ΣL).
-- **Longueur** : à saisir comme celle du plus long cheminement hydraulique du bassin (ruissellement de surface compris) ;
-  une longueur trop courte donne un bassin « ramassé » et majore le débit (coefficient d'allongement m).
-- **Prudence** : le débit d'un tronçon n'est jamais inférieur à celui de ses tronçons amont.
-- **Diamètre** : plus petit diamètre normalisé dont la capacité **à pleine section** (Manning-Strickler)
-  atteint Qp, avec un diamètre minimal ; il ne diminue pas vers l'aval.
-- **Vitesses** : seuils d'autocurage et d'érosion paramétrables, appliqués à pleine section.
-- **Limites** : réseau ramifié uniquement (pas de maille ni de divergence) ; pas de remous ni de
-  mise en charge calculée ; le DN est assimilé au diamètre intérieur (vérifier les diamètres
-  intérieurs réels des tuyaux PVC, PEHD, fonte) ; cotes et profondeurs non encore traitées.
-- Les formules d'assemblage et les seuils sont à **valider** sur un dossier de référence avant usage réel.
-"""
-    )
