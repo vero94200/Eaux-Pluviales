@@ -212,3 +212,5 @@ st.session_state["resultat_profils"] = {
 with st.expander("Méthode et hypothèses"):
 st.markdown(
 """
+"""
+)
