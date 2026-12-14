@@ -206,11 +206,16 @@ st.session_state["resultat_profils"] = {
         }
         for r in resultats
     ],
-"avertissements": [(r.nom, a) for r in resultats for a in r.avertissements],
-"images": images,
+    "avertissements": [(r.nom, a) for r in resultats for a in r.avertissements],
+    "images": images,
 }
+
 with st.expander("Méthode et hypothèses"):
-st.markdown(
-"""
-"""
-)
+    st.markdown(
+        "- **Radier aval** = radier amont − pente × longueur (la pente est celle saisie dans la page Réseau).\n"
+        "- **Tronçon de tête** : radier amont calé pour respecter la couverture minimale sous le terrain à l'amont.\n"
+        "- **Aval d'un regard** : radier amont calé pour que la **clé** du tronçon aval soit au niveau de la clé la plus basse des tronçons amont (calage en clé ; la chute est alors égale à la différence de diamètres pour le tronçon le plus bas).\n"
+        "- **Radier imposé** : si vous en saisissez un, il est conservé et la clé est contrôlée ; un radier amont conseillé est proposé en cas de clé trop haute.\n"
+        "- **Contrôles** : couverture minimale, profondeur maximale, chute au regard, niveau du milieu récepteur.\n"
+        "- **Limites** : DN assimilé au diamètre intérieur (épaisseur de paroi et lit de pose non comptés) ; pas de calcul de remous ; pas de croisement avec d'autres réseaux ni de pente de terrain intermédiaire entre regards."
+    )
