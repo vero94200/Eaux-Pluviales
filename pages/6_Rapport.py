@@ -18,7 +18,7 @@ st.title("📄 Note de calcul")
 avertissement_montana(projet.poste_meteo)
 st.write(
     "Génère la note de calcul (PDF) et le classeur Excel à partir des résultats calculés dans les pages "
-    "**Bassin**, **Réseau**, **Profils en long** et **Infiltration** pendant cette session."
+    "**Bassin**, **Réseau**, **Comparaison**, **Profils en long** et **Infiltration** pendant cette session."
 )
 
 # ---------------- En-tête ----------------
@@ -32,6 +32,7 @@ indice = c4.text_input("Indice", value="A")
 SECTIONS = [
     ("bassin", "Bassin de rétention", "resultat_bassin", "Bassin", CLES_CONTEXTE_BASSIN),
     ("reseau", "Réseau de canalisations", "resultat_reseau", "Réseau", CLES_CONTEXTE_RESEAU),
+    ("comparaison", "Comparaison Caquot / rationnelle", "resultat_comparaison", "Comparaison", CLES_CONTEXTE_RESEAU),
     ("profils", "Profils en long", "resultat_profils", "Profils en long", CLES_CONTEXTE_PROFILS),
     ("tranchee", "Tranchée drainante", "resultat_tranchee", "Infiltration", CLES_CONTEXTE_BASE),
     ("voirie", "Voirie à structure réservoir", "resultat_voirie_reservoir", "Infiltration", CLES_CONTEXTE_BASE),
@@ -76,6 +77,7 @@ donnees = DonneesRapport(
     bassin=inclus["bassin"],
     reseau=inclus["reseau"],
     profils=inclus["profils"],
+    comparaison=inclus["comparaison"],
     tranchee=inclus["tranchee"],
     voirie=inclus["voirie"],
 )

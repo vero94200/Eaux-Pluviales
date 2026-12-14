@@ -36,6 +36,7 @@ class DonneesRapport:
     tranchee: dict | None = None
     voirie: dict | None = None
     profils: dict | None = None
+    comparaison: dict | None = None
 
     @property
     def debit_fuite_autorise_l_s(self) -> float:
@@ -258,6 +259,36 @@ def generer_pdf(d: DonneesRapport) -> bytes:
         if r["avertissements"]:
             el.append(P("Points de vigilance", h2))
             for nom, a in r["avertissements"]:
+                el.append(P(f"{nom} : {a}", petit))
+
+    # ---- comparaison Caquot / rationnelle
+    if d.comparaison:
+        cp = d.comparaison
+        el.append(P(f"{n}. Comparaison des méthodes (Caquot / rationnelle)", h1)); n += 1
+        prm = cp["parametres"]
+        el.append(P(
+            "Méthode rationnelle : Q = Sa x i(tc), Sa = somme (Cr x aire) cumulée ; tc d'un tronçon = max(temps d'entrée, "
+            "temps de sortie des tronçons amont) ; temps de parcours = L / vitesse à pleine section ; intensité lue sur la loi de Montana.", normal))
+        el.append(P(
+            f"Paramètres : temps d'entrée {fmt(prm['t_entree_min'], 1)} min ; durée de référence Caquot "
+            f"{fmt(prm['duree_reference_min'], 0)} min ; seuil d'écart notable {fmt(prm['seuil_ecart_pct'], 0)} %.", petit))
+        el.append(Spacer(1, 4))
+        el.append(tableau(
+            ["Tronçon", "Aire cumulée (ha)", "Qp Caquot (l/s)", "tc (min)", "i (mm/h)", "Qp rationnelle (l/s)",
+             "Écart (%)", "DN Caquot", "DN rationnelle", "Q rat. / capacité DN Caquot (%)", "Statut"],
+            [[x["nom"], fmt(x["aire_cumulee_ha"], 3), fmt(x["qp_caquot_l_s"], 1), fmt(x["tc_min"], 1),
+              fmt(x["intensite_mm_h"], 1), fmt(x["qp_rationnelle_l_s"], 1), fmt(x["ecart_pct"], 0),
+              fmt(x["dn_caquot_mm"], 0), fmt(x["dn_rationnelle_mm"], 0), fmt(x["taux_dn_caquot_pct"], 0), x["statut"]]
+             for x in cp["lignes"]],
+            largeurs=[1.3 * cm, 1.6 * cm, 1.6 * cm, 1.2 * cm, 1.3 * cm, 1.8 * cm, 1.2 * cm, 1.4 * cm, 1.6 * cm, 2.6 * cm, 1.4 * cm],
+        ))
+        el.append(Spacer(1, 3))
+        el.append(P(
+            "Un écart entre méthodes n'indique pas laquelle est juste : il invite à vérifier les données et à retenir, sous la "
+            "responsabilité du concepteur, le débit le plus défavorable ou la méthode prescrite par le maître d'ouvrage.", petit))
+        if cp["avertissements"]:
+            el.append(P("Points de vigilance", h2))
+            for nom, a in cp["avertissements"]:
                 el.append(P(f"{nom} : {a}", petit))
 
     # ---- profils en long
@@ -498,6 +529,26 @@ def generer_excel(d: DonneesRapport) -> bytes:
                 ws.cell(row=base + k, column=1, value=nom)
                 ws.cell(row=base + k, column=2, value=a)
         largeurs(ws, [10, 12, 12, 12, 10, 14, 10, 18, 12, 14, 8, 10, 12, 12, 16, 10, 16, 12, 12])
+
+    # ---- Comparaison
+    if d.comparaison:
+        ws = feuille("Comparaison")
+        cols = ["Tronçon", "Aire cumulée (ha)", "Qp Caquot (l/s)", "tc (min)", "i (mm/h)", "Qp rationnelle (l/s)", "Écart (%)",
+                "DN Caquot (mm)", "DN rationnelle (mm)", "Q rationnel / capacité DN Caquot (%)", "Statut"]
+        ecrire_entete(ws, 1, cols)
+        for i, x in enumerate(d.comparaison["lignes"], start=2):
+            for j, v in enumerate([
+                x["nom"], x["aire_cumulee_ha"], x["qp_caquot_l_s"], x["tc_min"], x["intensite_mm_h"], x["qp_rationnelle_l_s"],
+                x["ecart_pct"], x["dn_caquot_mm"], x["dn_rationnelle_mm"], x["taux_dn_caquot_pct"], x["statut"],
+            ], start=1):
+                ws.cell(row=i, column=j, value=v)
+        base = len(d.comparaison["lignes"]) + 4
+        if d.comparaison["avertissements"]:
+            ws.cell(row=base - 1, column=1, value="Points de vigilance").font = gras
+            for k, (nom, a) in enumerate(d.comparaison["avertissements"]):
+                ws.cell(row=base + k, column=1, value=nom)
+                ws.cell(row=base + k, column=2, value=a)
+        largeurs(ws, [10, 16, 16, 10, 10, 20, 10, 14, 18, 34, 12])
 
     # ---- Profils
     if d.profils:

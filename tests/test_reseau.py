@@ -220,3 +220,68 @@ def test_avertissement_bassin_ramasse():
     # 2 ha pour 300 m : M > 2, pas d'avertissement de forme
     res = calculer_reseau([tr("T1", "R1", "R2", L=300, aire=20_000)], MATERIAUX, TABLE, PARAMS)
     assert not any("très ramassé" in a for a in res.troncons[0].avertissements)
+
+
+# ---------------- Méthode rationnelle ----------------
+from src.hydrologie import debit_rationnel_m3_s, intensite_mm_h
+from src.reseau import calculer_reseau_rationnelle
+
+
+def test_rationnelle_un_troncon_formule():
+    ts = [tr("T1", "R1", "R2", aire=10_000, cr=0.8)]
+    r = calculer_reseau_rationnelle(ts, MATERIAUX, TABLE, PARAMS, t_entree_min=6.0)[0]
+    i = intensite_mm_h(A, B, 6.0)
+    assert r.tc_min == pytest.approx(6.0)
+    assert r.intensite_mm_h == pytest.approx(i)
+    assert r.qp_m3_s == pytest.approx(debit_rationnel_m3_s(8_000, i))
+    assert r.aire_cumulee_ha == pytest.approx(1.0)
+    assert r.q_pleine_section_m3_s >= r.qp_m3_s
+
+
+def test_rationnelle_temps_de_concentration_cumule():
+    ts = [tr("T1", "R1", "R2", L=300, I=0.005), tr("T2", "R2", "R3", L=200, I=0.005, aire=5_000)]
+    r = {x.nom: x for x in calculer_reseau_rationnelle(ts, MATERIAUX, TABLE, PARAMS, t_entree_min=5.0)}
+    assert r["T1"].tc_min == pytest.approx(5.0)
+    assert r["T2"].tc_min == pytest.approx(5.0 + r["T1"].temps_parcours_min)
+    assert r["T2"].intensite_mm_h < r["T1"].intensite_mm_h
+    assert r["T2"].aire_cumulee_ha == pytest.approx(1.5)
+
+
+def test_rationnelle_confluence_prend_le_cheminement_le_plus_long():
+    ts = [
+        tr("T1", "R1", "R3", L=500, I=0.004),  # long et lent
+        tr("T2", "R2", "R3", L=50, I=0.02),
+        tr("T3", "R3", "R4", L=100, I=0.01, aire=0),
+    ]
+    r = {x.nom: x for x in calculer_reseau_rationnelle(ts, MATERIAUX, TABLE, PARAMS)}
+    assert r["T3"].tc_min == pytest.approx(max(5.0 + r["T1"].temps_parcours_min, 5.0 + r["T2"].temps_parcours_min))
+    assert r["T3"].tc_min == pytest.approx(5.0 + r["T1"].temps_parcours_min)
+    assert r["T3"].surface_active_m2 == pytest.approx(2 * 8_000)
+
+
+def test_rationnelle_debit_non_decroissant_et_dn_non_decroissant():
+    ts = [
+        tr("T1", "R1", "R2", L=100, I=0.002, aire=20_000, cr=0.9),
+        tr("T2", "R2", "R3", L=100, I=0.04, aire=0),
+    ]
+    r = {x.nom: x for x in calculer_reseau_rationnelle(ts, MATERIAUX, TABLE, PARAMS)}
+    assert r["T2"].qp_m3_s >= r["T1"].qp_m3_s - 1e-12
+    assert r["T2"].dn_mm >= r["T1"].dn_mm
+
+
+def test_rationnelle_meme_ordre_de_grandeur_que_caquot():
+    ts = [tr("T1", "R1", "R3", L=200, aire=12_000, cr=0.85), tr("T2", "R2", "R3", L=180, aire=9_000),
+          tr("T3", "R3", "R4", L=120, aire=4_000, cr=0.6)]
+    caq = {x.nom: x.qp_m3_s for x in calculer_reseau(ts, MATERIAUX, TABLE, PARAMS).troncons}
+    rat = {x.nom: x.qp_m3_s for x in calculer_reseau_rationnelle(ts, MATERIAUX, TABLE, PARAMS)}
+    for nom in caq:
+        assert 0.2 < rat[nom] / caq[nom] < 5
+
+
+def test_rationnelle_erreurs():
+    with pytest.raises(ErreurReseau):
+        calculer_reseau_rationnelle([], MATERIAUX, TABLE, PARAMS)
+    with pytest.raises(ErreurReseau):
+        calculer_reseau_rationnelle([tr("T1", "R1", "R2")], MATERIAUX, TABLE, PARAMS, t_entree_min=0)
+    with pytest.raises(ErreurReseau):
+        calculer_reseau_rationnelle([tr("T1", "R1", "R2", materiau="x")], MATERIAUX, TABLE, PARAMS)

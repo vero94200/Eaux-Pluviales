@@ -32,6 +32,7 @@ def resultats_pages(projet: Projet) -> dict:
         ("3_Bassin.py", ["resultat_bassin"]),
         ("4_Reseau.py", ["resultat_reseau"]),
         ("5_Infiltration.py", ["resultat_tranchee", "resultat_voirie_reservoir"]),
+        ("8_Comparaison.py", ["resultat_comparaison"]),
     ]:
         at = AppTest.from_file(str(RACINE / "pages" / page), default_timeout=60)
         at.session_state["projet"] = projet
@@ -59,6 +60,7 @@ def donnees(projet: Projet, avec_resultats: bool) -> DonneesRapport:
     if avec_resultats:
         r = resultats_pages(projet)
         d.bassin, d.reseau, d.profils = r["resultat_bassin"], r["resultat_reseau"], r["resultat_profils"]
+        d.comparaison = r["resultat_comparaison"]
         d.tranchee, d.voirie = r["resultat_tranchee"], r["resultat_voirie_reservoir"]
     return d
 
@@ -95,7 +97,7 @@ def test_pdf_projet_seul():
 def test_pdf_complet_contient_toutes_les_sections():
     pdf = generer_pdf(donnees(projet_exemple(), avec_resultats=True))
     texte = texte_pdf(pdf)
-    for attendu in ("Bassin de rétention", "Réseau de canalisations", "Profils en long", "Tranchée drainante",
+    for attendu in ("Bassin de rétention", "Réseau de canalisations", "Comparaison des méthodes", "Profils en long", "Tranchée drainante",
                     "Voirie à structure réservoir", "Limites et points à vérifier", "T3"):
         assert attendu in texte, attendu
 
@@ -108,7 +110,7 @@ def test_pdf_echappe_les_caracteres_speciaux():
 def test_excel_structure_et_formules():
     xlsx = generer_excel(donnees(projet_exemple(), avec_resultats=True))
     wb = load_workbook(io.BytesIO(xlsx))
-    assert wb.sheetnames == ["Synthèse", "Pluie (Montana)", "Surfaces", "Bassin", "Réseau", "Profils", "Tranchée", "Voirie réservoir"]
+    assert wb.sheetnames == ["Synthèse", "Pluie (Montana)", "Surfaces", "Bassin", "Réseau", "Comparaison", "Profils", "Tranchée", "Voirie réservoir"]
     ws = wb["Surfaces"]
     assert ws["D2"].value == "=B2*C2"
     assert ws["B4"].value == "=SUM(B2:B3)"
@@ -145,7 +147,7 @@ def test_page_rapport_avec_resultats_et_perimes():
         at.session_state[k] = v
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert len(at.checkbox) == 5 and all(cb.value for cb in at.checkbox)  # tout est inclus par défaut
+    assert len(at.checkbox) == 6 and all(cb.value for cb in at.checkbox)  # tout est inclus par défaut
     assert not any("date d'avant" in w.value for w in at.warning)
 
     # une modification de la surface active périme le bassin

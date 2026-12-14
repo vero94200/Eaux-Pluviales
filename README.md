@@ -10,7 +10,7 @@ Méthode réglementaire simplifiée - Pays de la Loire (SDAGE Loire-Bretagne).
     python -m pytest -q
 
 ## Structure
-- `app.py`, `pages/` : interface Streamlit (Projet, Surfaces, Bassin, Réseau, Infiltration, Note de calcul, Profils en long)
+- `app.py`, `pages/` : interface Streamlit (Projet, Surfaces, Bassin, Réseau, Infiltration, Note de calcul, Profils en long, Comparaison Caquot/rationnelle)
 - `ui_commun.py` : éléments d'interface partagés (état de session, enregistrement/chargement JSON)
 - `src/` : calculs sans dépendance à Streamlit (modeles, hydrologie, ouvrages, reseau, profils, tableaux, rapport)
 - `data/montana.csv` : coefficients FICTIFS, à remplacer par les valeurs Météo-France

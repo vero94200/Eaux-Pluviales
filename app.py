@@ -20,6 +20,7 @@ Utilisez le menu de gauche :
 5. **Infiltration** : tranchées drainantes et voiries à structure réservoir.
 6. **Note de calcul** : export PDF et Excel des résultats.
 7. **Profils en long** : cotes de radier, profondeurs, couvertures (à calculer avant la note).
+8. **Comparaison** : réseau recalculé par la méthode rationnelle et confronté à Caquot.
 
 Ordre conseillé : Projet, Surfaces, puis les pages de calcul, enfin la note.
 """

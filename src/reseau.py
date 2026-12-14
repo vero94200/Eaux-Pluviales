@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field, replace
 
-from .hydrologie import TableMontana, debit_caquot
+from .hydrologie import TableMontana, debit_caquot, debit_rationnel_m3_s, intensite_mm_h
 from .modeles import Materiau, Troncon
 
 DIAMETRES_NOMINAUX_MM = (200, 250, 300, 400, 500, 600, 800, 1000, 1200, 1500, 1800, 2000)
@@ -213,6 +213,28 @@ class ResultatReseau:
     exutoires: list[str]
 
 
+def _selectionner_dn(
+    t: Troncon, ks: float, qp_m3_s: float, params: "ParametresReseau", amont_dn: list[float], avert: list[str]
+) -> tuple[float, float | None]:
+    """(diamètre théorique en mm, DN retenu en mm ou None si hors gamme)."""
+    d_calc = diametre_theorique_m(qp_m3_s, ks, t.pente_m_m) * 1000.0
+    if t.dn_impose_mm is not None:
+        dn: float | None = float(t.dn_impose_mm)
+        if amont_dn and dn < max(amont_dn):
+            avert.append("Diamètre imposé inférieur à celui d'un tronçon amont.")
+        return d_calc, dn
+    cible = max(d_calc, params.diametre_min_mm)
+    dn = next((d for d in sorted(params.diametres_mm) if d >= cible), None)
+    if dn is None:
+        avert.append(
+            f"Diamètre calculé ({d_calc:.0f} mm) au-delà de la gamme : ouvrage spécial (cadre, dalot) à étudier."
+        )
+    elif amont_dn and dn < max(amont_dn):
+        dn = max(amont_dn)
+        avert.append("Diamètre relevé pour ne pas diminuer vers l'aval.")
+    return d_calc, dn
+
+
 def calculer_reseau(
     troncons: list[Troncon],
     materiaux: list[Materiau],
@@ -273,23 +295,8 @@ def calculer_reseau(
         eq[j] = replace(base, qp_m3_s=qp)
 
         # --- choix du diamètre
-        d_calc = diametre_theorique_m(qp, ks, t.pente_m_m) * 1000.0
         amont_dn = [dn_calcule[i] for i in ups[j] if dn_calcule.get(i)]
-        dn: float | None
-        if t.dn_impose_mm is not None:
-            dn = float(t.dn_impose_mm)
-        else:
-            cible = max(d_calc, params.diametre_min_mm)
-            dn = next((d for d in sorted(params.diametres_mm) if d >= cible), None)
-            if dn is None:
-                avert.append(
-                    f"Diamètre calculé ({d_calc:.0f} mm) au-delà de la gamme : ouvrage spécial (cadre, dalot) à étudier."
-                )
-            elif amont_dn and dn < max(amont_dn):
-                dn = max(amont_dn)
-                avert.append("Diamètre relevé pour ne pas diminuer vers l'aval.")
-        if t.dn_impose_mm is not None and amont_dn and dn < max(amont_dn):
-            avert.append("Diamètre imposé inférieur à celui d'un tronçon amont.")
+        d_calc, dn = _selectionner_dn(t, ks, qp, params, amont_dn, avert)
         dn_calcule[j] = dn
 
         # --- vérifications hydrauliques
@@ -336,3 +343,89 @@ def calculer_reseau(
     aval_utilises = {t.regard_amont for t in troncons}
     exutoires = [t.nom for t in troncons if t.regard_aval not in aval_utilises]
     return ResultatReseau(troncons=[res[j] for j in range(len(troncons))], exutoires=exutoires)
+
+
+# --------------------------------------------------------------------------
+# Méthode rationnelle (vérification / comparaison)
+# --------------------------------------------------------------------------
+@dataclass
+class ResultatTronconRationnelle:
+    nom: str
+    aire_cumulee_ha: float
+    surface_active_m2: float
+    tc_min: float  # durée de pluie retenue (temps de concentration à l'entrée du tronçon)
+    intensite_mm_h: float
+    qp_m3_s: float
+    diametre_calcule_mm: float
+    dn_mm: float | None
+    q_pleine_section_m3_s: float | None
+    vitesse_pleine_section_m_s: float | None
+    temps_parcours_min: float
+    avertissements: list[str] = field(default_factory=list)
+
+
+def calculer_reseau_rationnelle(
+    troncons: list[Troncon],
+    materiaux: list[Materiau],
+    table: TableMontana,
+    params: ParametresReseau,
+    t_entree_min: float = 5.0,
+) -> list[ResultatTronconRationnelle]:
+    """Dimensionnement par la méthode rationnelle : Q = Sa x i(tc), tc cumulé le long du cheminement le plus long.
+
+    - Sa : surface active cumulée (somme Cr x aire) des bassins amont et propre ;
+    - tc d'entrée d'un tronçon = max(temps d'entrée du bassin, temps de sortie des tronçons amont) ;
+    - temps de parcours d'un tronçon = L / vitesse à pleine section du DN retenu ;
+    - débit jamais inférieur à celui des tronçons amont (prudence).
+    Résultats dans l'ordre de saisie.
+    """
+    if not troncons:
+        raise ErreurReseau("Aucun tronçon à calculer.")
+    if t_entree_min <= 0:
+        raise ErreurReseau("Le temps d'entrée doit être strictement positif.")
+    ks_par_code = {m.code: m.ks for m in materiaux}
+    for t in troncons:
+        if t.materiau not in ks_par_code:
+            raise ErreurReseau(f"Tronçon '{t.nom}' : matériau inconnu '{t.materiau}'.")
+
+    ordre, ups = analyser_topologie(troncons)
+    d_min, d_max = table.plage_durees(params.poste, params.periode_retour_ans)
+
+    res: dict[int, ResultatTronconRationnelle] = {}
+    tc_sortie: dict[int, float] = {}
+    dn_retenu: dict[int, float | None] = {}
+
+    for j in ordre:
+        t = troncons[j]
+        ks = ks_par_code[t.materiau]
+        avert: list[str] = []
+        sa = t.aire_propre_m2 * t.cr_propre + sum(res[i].surface_active_m2 for i in ups[j])
+        aire_ha = (t.aire_propre_m2 + sum(res[i].aire_cumulee_ha * 10_000.0 for i in ups[j])) / 10_000.0
+        tc_in = max([t_entree_min] + [tc_sortie[i] for i in ups[j]])
+        if tc_in > d_max:
+            avert.append(f"Durée {tc_in:.0f} min au-delà de la plage de Montana ({d_max:.0f} min) : valeur plafonnée.")
+        duree = min(max(tc_in, d_min), d_max)
+        c = table.coefficients(params.poste, params.periode_retour_ans, duree)
+        intensite = intensite_mm_h(c.a, c.b, duree)
+        qp = debit_rationnel_m3_s(sa, intensite)
+        q_amont_max = max((res[i].qp_m3_s for i in ups[j]), default=0.0)
+        if qp < q_amont_max - 1e-12:
+            qp = q_amont_max
+            avert.append("Débit relevé au débit du tronçon amont.")
+
+        amont_dn = [dn_retenu[i] for i in ups[j] if dn_retenu.get(i)]
+        d_calc, dn = _selectionner_dn(t, ks, qp, params, amont_dn, avert)
+        dn_retenu[j] = dn
+        d_m = (dn if dn is not None else max(d_calc, params.diametre_min_mm)) / 1000.0
+        q_ps = capacite_pleine_section_m3_s(d_m, ks, t.pente_m_m) if dn is not None else None
+        v_ps = vitesse_pleine_section_m_s(d_m, ks, t.pente_m_m)
+        if q_ps is not None and qp > q_ps + 1e-12:
+            avert.append("Capacité à pleine section insuffisante pour le débit de pointe.")
+        parcours = t.longueur_m / v_ps / 60.0
+        tc_sortie[j] = tc_in + parcours
+        res[j] = ResultatTronconRationnelle(
+            nom=t.nom, aire_cumulee_ha=aire_ha, surface_active_m2=sa, tc_min=tc_in, intensite_mm_h=intensite,
+            qp_m3_s=qp, diametre_calcule_mm=d_calc, dn_mm=dn, q_pleine_section_m3_s=q_ps,
+            vitesse_pleine_section_m_s=v_ps, temps_parcours_min=parcours, avertissements=avert,
+        )
+    return [res[j] for j in range(len(troncons))]
