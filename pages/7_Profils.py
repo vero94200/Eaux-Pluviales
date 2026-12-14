@@ -47,6 +47,53 @@ params = ParametresProfil(couverture_min_m=couv, profondeur_max_m=pmax, chute_ma
 # ---------------- Saisie des cotes ----------------
 COL_TN_AM, COL_TN_AV, COL_RAD = "TN amont (m NGF)", "TN aval (m NGF)", "Radier amont imposé (m NGF, optionnel)"
 version = st.session_state.get("version_editeur", 0)
+
+col_btn_ex, col_btn_mod, _ = st.columns([1.3, 1.3, 2])
+with col_btn_ex:
+    if st.button("🪄 Générer des cotes TN d'exemple", use_container_width=True):
+        tn_courant = 50.00
+        for t in projet.troncons:
+            t.cote_tn_amont_m = round(tn_courant, 2)
+            tn_courant -= t.pente_m_m * t.longueur_m
+            t.cote_tn_aval_m = round(tn_courant, 2)
+            t.cote_radier_amont_m = None
+        st.session_state["version_editeur"] = version + 1
+        st.rerun()
+
+with col_btn_mod:
+    regards_uniques = list(dict.fromkeys([t.regard_amont for t in projet.troncons] + [t.regard_aval for t in projet.troncons]))
+    lignes_modele = ["regard;cote_tn"] + [f"{r};" for r in regards_uniques]
+    st.download_button(
+        label="📄 Modèle CSV des regards",
+        data="\n".join(lignes_modele).encode("utf-8-sig"),
+        file_name="modele_cotes_tn_regards.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
+
+with st.expander("📥 Importer les cotes TN par regard (CSV)", expanded=False):
+    st.caption("Format attendu : deux colonnes `regard` et `cote_tn` (ex: `R1;50.25`).")
+    fichier_tn = st.file_uploader("Fichier CSV des cotes TN", type="csv", key="upload_tn_regards", label_visibility="collapsed")
+    if fichier_tn is not None:
+        try:
+            df_tn = pd.read_csv(fichier_tn, sep=None, engine="python")
+            cotes_par_regard = {
+                str(row["regard"]).strip(): float(str(row["cote_tn"]).replace(",", "."))
+                for _, row in df_tn.iterrows()
+                if pd.notna(row.get("regard")) and pd.notna(row.get("cote_tn")) and str(row.get("cote_tn")).strip() != ""
+            }
+            for t in projet.troncons:
+                if t.regard_amont in cotes_par_regard:
+                    t.cote_tn_amont_m = cotes_par_regard[t.regard_amont]
+                if t.regard_aval in cotes_par_regard:
+                    t.cote_tn_aval_m = cotes_par_regard[t.regard_aval]
+            st.success(f"Cotes TN prêtes à partir de {len(cotes_par_regard)} regard(s).")
+            if st.button("✅ Appliquer ces cotes"):
+                st.session_state["version_editeur"] = version + 1
+                st.rerun()
+        except Exception as e:
+            st.error(f"Erreur de lecture du fichier : {e}")
+
 cle_init = f"df_init_cotes_{version}_{'|'.join(noms)}"
 if cle_init not in st.session_state:
     st.session_state[cle_init] = pd.DataFrame(
@@ -60,6 +107,7 @@ if cle_init not in st.session_state:
         }
     )
 fmt_cote = st.column_config.NumberColumn(format="%.2f", step=0.05)
+
 edite = st.data_editor(
     st.session_state[cle_init],
     hide_index=True,
@@ -106,7 +154,14 @@ tableau = pd.DataFrame(
         for r in resultats
     ]
 ).loc[:, lambda d: ~d.columns.duplicated()]
+
 st.dataframe(tableau, hide_index=True)
+st.download_button(
+    "📊 Télécharger le tableau des cotes (CSV)",
+    data=tableau.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+    file_name="profil_en_long_cotes.csv",
+    mime="text/csv",
+)
 st.caption("Cotes en m NGF ; profondeur = TN − radier ; couverture = TN − clé (radier + DN) ; DN assimilé au diamètre intérieur.")
 
 if nb_alertes:
@@ -151,20 +206,3 @@ st.session_state["resultat_profils"] = {
         }
         for r in resultats
     ],
-    "avertissements": [(r.nom, a) for r in resultats for a in r.avertissements],
-    "images": images,
-}
-
-with st.expander("Méthode et hypothèses"):
-    st.markdown(
-        """
-- **Radier aval** = radier amont − pente × longueur (la pente est celle saisie dans la page Réseau).
-- **Tronçon de tête** : radier amont calé pour respecter la couverture minimale sous le terrain à l'amont.
-- **Aval d'un regard** : radier amont calé pour que la **clé** du tronçon aval soit au niveau de la clé la plus basse des tronçons amont
-  (calage en clé ; la chute est alors égale à la différence de diamètres pour le tronçon le plus bas).
-- **Radier imposé** : si vous en saisissez un, il est conservé et la clé est contrôlée ; un radier amont conseillé est proposé en cas de clé trop haute.
-- **Contrôles** : couverture minimale, profondeur maximale, chute au regard, niveau du milieu récepteur.
-- **Limites** : DN assimilé au diamètre intérieur (épaisseur de paroi et lit de pose non comptés) ; pas de calcul de remous ;
-  pas de croisement avec d'autres réseaux ni de pente de terrain intermédiaire entre regards.
-"""
-    )
