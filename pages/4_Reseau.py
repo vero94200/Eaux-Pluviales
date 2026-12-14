@@ -36,30 +36,37 @@ with st.expander("Paramètres de calcul", expanded=False):
     vmax = p4.number_input("Vitesse maxi à pleine section (m/s)", min_value=1.0, value=4.0, step=0.5,
                            help="Seuil usuel d'érosion, à adapter à la doctrine du maître d'ouvrage.")
 
-# ---------------- Saisie ----------------
-version = st.session_state.get("version_editeur", 0)
-if st.button("Insérer un exemple (valeurs fictives)"):
-    projet.troncons = [
-        Troncon("T1", "R1", "R3", 200, 0.010, 12_000, 0.85, "beton"),
-        Troncon("T2", "R2", "R3", 180, 0.008, 9_000, 0.80, "beton"),
-        Troncon("T3", "R3", "R4", 120, 0.006, 4_000, 0.60, "beton"),
-    ]
-    st.session_state["version_editeur"] = version + 1
-    st.rerun()
-
-cle_init = f"df_init_troncons_{version}"
-if cle_init not in st.session_state:
-    st.session_state[cle_init] = pd.DataFrame(
-        lignes_depuis_troncons(projet.troncons, mats), columns=COLONNES_TRONCONS
-    )
 import csv
 import io
 import json
-import streamlit as st
-from src.modeles import Troncon
-from ui_commun import projet_courant
 
-projet = projet_courant()
+# ---------------- Saisie ----------------
+version = st.session_state.get("version_editeur", 0)
+
+col_ex, col_mod, _ = st.columns([1.2, 1, 2])
+with col_ex:
+    if st.button("Insérer un exemple (valeurs fictives)", use_container_width=True):
+        projet.troncons = [
+            Troncon("T1", "R1", "R3", 200, 0.010, 12_000, 0.85, "beton"),
+            Troncon("T2", "R2", "R3", 180, 0.008, 9_000, 0.80, "beton"),
+            Troncon("T3", "R3", "R4", 120, 0.006, 4_000, 0.60, "beton"),
+        ]
+        st.session_state["version_editeur"] = version + 1
+        st.rerun()
+
+with col_mod:
+    modele_csv = (
+        "nom,regard_amont,regard_aval,longueur_m,pente_m_m,aire_propre_m2,cr_propre,materiau,dn_impose_mm,cote_tn_amont_m,cote_tn_aval_m,cote_radier_amont_m\n"
+        "T1,R1,R2,35.0,0.012,1200,0.85,beton,,45.50,45.10,44.10\n"
+        "T2,R2,EXUTOIRE,42.0,0.008,850,0.80,pvc,300,45.10,44.75,\n"
+    )
+    st.download_button(
+        label="📄 Télécharger un modèle CSV",
+        data=modele_csv,
+        file_name="modele_troncons_ep.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
 
 with st.expander("📥 Importer des tronçons / regards (CSV ou JSON)", expanded=False):
     st.caption(
@@ -68,6 +75,83 @@ with st.expander("📥 Importer des tronçons / regards (CSV ou JSON)", expanded
         "`cote_tn_amont_m`, `cote_tn_aval_m`, `cote_radier_amont_m`."
     )
 
+    fichier_reseau = st.file_uploader(
+        "Sélectionner un fichier réseau (.csv ou .json)",
+        type=["csv", "json"],
+        key="upload_reseau_ep",
+        label_visibility="collapsed",
+    )
+
+    if fichier_reseau is not None:
+        try:
+            troncons_importes: list[Troncon] = []
+
+            if fichier_reseau.name.lower().endswith(".csv"):
+                contenu = fichier_reseau.getvalue().decode("utf-8-sig")
+                dialecte = csv.Sniffer().sniff(contenu[:2048], delimiters=",;")
+                lecteur = csv.DictReader(io.StringIO(contenu), dialect=dialecte)
+
+                for ligne in lecteur:
+                    if not (ligne.get("nom") or "").strip():
+                        continue
+                    d_propre = {}
+                    for k, v in ligne.items():
+                        if k is None:
+                            continue
+                        val = (v or "").strip()
+                        if val == "":
+                            d_propre[k.strip()] = None
+                        elif k.strip() not in {"nom", "regard_amont", "regard_aval", "materiau"}:
+                            d_propre[k.strip()] = val.replace(",", ".")
+                        else:
+                            d_propre[k.strip()] = val
+
+                    if d_propre.get("aire_propre_m2") is None:
+                        d_propre["aire_propre_m2"] = 0.0
+                    if d_propre.get("cr_propre") is None:
+                        d_propre["cr_propre"] = 0.0
+                    if not d_propre.get("materiau"):
+                        d_propre["materiau"] = "beton"
+
+                    troncons_importes.append(Troncon.depuis_dict(d_propre))
+
+            else:
+                donnees = json.load(fichier_reseau)
+                if isinstance(donnees, dict) and "troncons" in donnees:
+                    liste_brute = donnees["troncons"]
+                elif isinstance(donnees, list):
+                    liste_brute = donnees
+                else:
+                    raise ValueError("Le JSON doit contenir une liste de tronçons ou une clé 'troncons'.")
+
+                troncons_importes = [Troncon.depuis_dict(item) for item in liste_brute]
+
+            if not troncons_importes:
+                st.warning("Aucun tronçon valide trouvé dans le fichier.")
+            else:
+                st.success(f"**{len(troncons_importes)} tronçon(s)** prêt(s) à être importé(s).")
+                col1, col2 = st.columns(2)
+                with col1:
+                    if st.button("🔄 Remplacer le réseau actuel", use_container_width=True):
+                        projet.troncons = troncons_importes
+                        st.session_state["version_editeur"] = version + 1
+                        st.rerun()
+                with col2:
+                    if st.button("➕ Ajouter à la suite du réseau", use_container_width=True):
+                        projet.troncons.extend(troncons_importes)
+                        st.session_state["version_editeur"] = version + 1
+                        st.rerun()
+
+        except Exception as e:
+            st.error(f"Erreur lors de la lecture du réseau : {e}")
+
+cle_init = f"df_init_troncons_{version}"
+if cle_init not in st.session_state:
+    st.session_state[cle_init] = pd.DataFrame(
+        lignes_depuis_troncons(projet.troncons, mats), columns=COLONNES_TRONCONS
+    )
+
+    
     # 1. Téléchargement d'un modèle CSV conforme à Troncon.vers_dict()
     modele_csv = (
         "nom,regard_amont,regard_aval,longueur_m,pente_m_m,aire_propre_m2,cr_propre,materiau,dn_impose_mm,cote_tn_amont_m,cote_tn_aval_m,cote_radier_amont_m\n"
