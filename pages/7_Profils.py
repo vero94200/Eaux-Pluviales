@@ -206,3 +206,9 @@ st.session_state["resultat_profils"] = {
         }
         for r in resultats
     ],
+"avertissements": [(r.nom, a) for r in resultats for a in r.avertissements],
+"images": images,
+}
+with st.expander("Méthode et hypothèses"):
+st.markdown(
+"""
