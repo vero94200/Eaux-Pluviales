@@ -18,6 +18,19 @@ COLONNES = [COL_NOM, COL_TYPE, COL_AIRE, COL_CR]
 def _vide(x) -> bool:
     return x is None or x == "" or (isinstance(x, float) and math.isnan(x))
 
+# Types proposés d'office dans un nouveau projet (codes de data/ruissellement.csv).
+TYPES_PAR_DEFAUT = ["toiture", "chaussee_enrobe", "parking_enrobe", "trottoir", "espace_vert_plat"]
+
+
+def lignes_par_defaut(types: list[TypeSurface]) -> list[dict]:
+    """Lignes pré-remplies (nom, type) pour un projet sans surface ; l'aire reste à saisir."""
+    par_code = {t.code: t for t in types}
+    return [
+        {COL_NOM: par_code[c].libelle, COL_TYPE: par_code[c].libelle, COL_AIRE: None, COL_CR: None}
+        for c in TYPES_PAR_DEFAUT
+        if c in par_code
+    ]
+
 
 def lignes_depuis_surfaces(surfaces: list[Surface], types: list[TypeSurface]) -> list[dict]:
     """Surfaces -> lignes du tableau de saisie."""
@@ -53,9 +66,10 @@ def surfaces_depuis_lignes(
         libelle = ligne.get(COL_TYPE)
         aire = ligne.get(COL_AIRE)
         cr = ligne.get(COL_CR)
-
         if all(_vide(v) for v in (nom, libelle, aire, cr)):
             continue
+        if (_vide(aire) or float(aire) <= 0) and _vide(cr) and (_vide(nom) or nom == libelle):
+            continue  # ligne pré-remplie par défaut, pas encore renseignée
         if _vide(aire) or float(aire) <= 0:
             erreurs.append(f"Ligne {i} : l'aire doit être renseignée et supérieure à 0.")
             continue
