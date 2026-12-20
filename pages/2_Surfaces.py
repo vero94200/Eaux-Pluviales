@@ -20,7 +20,7 @@ st.write(
 version = st.session_state.get("version_editeur", 0)
 cle_init = f"df_init_{version}"
 if cle_init not in st.session_state:
-       lignes = lignes_depuis_surfaces(projet.surfaces, types) if projet.surfaces else lignes_par_defaut(types)
+    lignes = lignes_depuis_surfaces(projet.surfaces, types) if projet.surfaces else lignes_par_defaut(types)
     st.session_state[cle_init] = pd.DataFrame(lignes, columns=COLONNES)
 
 edite = st.data_editor(
