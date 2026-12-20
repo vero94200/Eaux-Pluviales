@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from src.tableaux import COL_AIRE, COL_CR, COL_NOM, COL_TYPE, COLONNES
-from src.tableaux import lignes_depuis_surfaces, surfaces_depuis_lignes
+from src.tableaux import lignes_depuis_surfaces, lignes_par_defaut, surfaces_depuis_lignes
 from ui_commun import barre_laterale, projet_courant, types_surface
 
 st.set_page_config(page_title="Surfaces", page_icon="🧱", layout="wide")
@@ -20,9 +20,8 @@ st.write(
 version = st.session_state.get("version_editeur", 0)
 cle_init = f"df_init_{version}"
 if cle_init not in st.session_state:
-    st.session_state[cle_init] = pd.DataFrame(
-        lignes_depuis_surfaces(projet.surfaces, types), columns=COLONNES
-    )
+       lignes = lignes_depuis_surfaces(projet.surfaces, types) if projet.surfaces else lignes_par_defaut(types)
+    st.session_state[cle_init] = pd.DataFrame(lignes, columns=COLONNES)
 
 edite = st.data_editor(
     st.session_state[cle_init],
