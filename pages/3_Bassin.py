@@ -9,6 +9,20 @@ barre_laterale()
 projet = projet_courant()
 table = table_montana()
 
+st.markdown(
+    """
+    <style>
+    [data-testid="stMetricValue"] { font-size: 1.5rem; }
+    [data-testid="stMetricValue"] > div {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.title("🪣 Bassin de rétention")
 avertissement_montana(projet.poste_meteo)
 
