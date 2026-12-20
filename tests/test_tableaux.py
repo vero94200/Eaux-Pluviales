@@ -41,6 +41,14 @@ def test_lignes_vides_ignorees():
     assert surf == [] and err == []
 
 
+def test_lignes_sans_aire_ignorees_si_demande():
+    ligne = {COL_NOM: "Toiture", COL_TYPE: LIB_TOITURE, COL_AIRE: None, COL_CR: None}
+    surf, err = surfaces_depuis_lignes([ligne], TYPES, ignorer_sans_aire=True)
+    assert surf == [] and err == []
+    _, err = surfaces_depuis_lignes([ligne], TYPES)
+    assert len(err) == 1  # sans l'option, l'aire manquante reste une erreur
+
+
 def test_erreurs_signalees():
     _, err = surfaces_depuis_lignes(
         [
