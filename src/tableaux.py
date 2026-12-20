@@ -38,11 +38,13 @@ def lignes_depuis_surfaces(surfaces: list[Surface], types: list[TypeSurface]) ->
 
 
 def surfaces_depuis_lignes(
-    lignes: list[dict], types: list[TypeSurface]
+    lignes: list[dict], types: list[TypeSurface], ignorer_sans_aire: bool = False
 ) -> tuple[list[Surface], list[str]]:
     """Lignes du tableau -> (surfaces valides, messages d'erreur).
 
     Les lignes entièrement vides sont ignorées. Un Cr laissé vide reprend celui du type.
+    Avec ignorer_sans_aire=True, les lignes sans aire (lignes préremplies à compléter) sont
+    également ignorées, sans erreur.
     """
     par_libelle = {t.libelle: t for t in types}
     surfaces: list[Surface] = []
@@ -56,8 +58,13 @@ def surfaces_depuis_lignes(
 
         if all(_vide(v) for v in (nom, libelle, aire, cr)):
             continue
-        if _vide(aire) or float(aire) <= 0:
+        if _vide(aire):
+            if ignorer_sans_aire:
+                continue
             erreurs.append(f"Ligne {i} : l'aire doit être renseignée et supérieure à 0.")
+            continue
+        if float(aire) <= 0:
+            erreurs.append(f"Ligne {i} : l'aire doit être supérieure à 0.")
             continue
 
         type_surface = par_libelle.get(libelle) if not _vide(libelle) else None

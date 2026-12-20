@@ -12,17 +12,24 @@ types = types_surface()
 
 st.title("🧱 Surfaces")
 st.write(
-    "Ajoutez une ligne par surface homogène. Le **Cr** du type est repris automatiquement ; "
-    "saisissez un Cr seulement pour le modifier."
+    "Le tableau est prérempli avec les types usuels : saisissez simplement les **aires**. "
+    "Le **Cr** du type est repris automatiquement ; saisissez un Cr seulement pour le modifier. "
+    "Supprimez les lignes inutiles et ajoutez une ligne par surface homogène."
 )
 
 # Le tableau de départ reste constant pour que l'éditeur conserve ses modifications.
 version = st.session_state.get("version_editeur", 0)
 cle_init = f"df_init_{version}"
 if cle_init not in st.session_state:
-    st.session_state[cle_init] = pd.DataFrame(
-        lignes_depuis_surfaces(projet.surfaces, types), columns=COLONNES
-    )
+    if projet.surfaces:
+        lignes_init = lignes_depuis_surfaces(projet.surfaces, types)
+    else:
+        # Préremplissage : une ligne par type usuel ; il reste à saisir les aires.
+        lignes_init = [
+            {COL_NOM: t.libelle, COL_TYPE: t.libelle, COL_AIRE: None, COL_CR: None}
+            for t in types
+        ]
+    st.session_state[cle_init] = pd.DataFrame(lignes_init, columns=COLONNES)
 
 edite = st.data_editor(
     st.session_state[cle_init],
@@ -37,7 +44,7 @@ edite = st.data_editor(
     },
 )
 
-surfaces, erreurs = surfaces_depuis_lignes(edite.to_dict("records"), types)
+surfaces, erreurs = surfaces_depuis_lignes(edite.to_dict("records"), types, ignorer_sans_aire=True)
 for e in erreurs:
     st.error(e)
 projet.surfaces = surfaces
