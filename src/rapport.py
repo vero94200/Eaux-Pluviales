@@ -236,7 +236,7 @@ def generer_pdf(d: DonneesRapport) -> bytes:
             f"{fmt(prm['vitesse_max_m_s'], 2)} m/s.", petit))
         el.append(P("Données d'entrée", h2))
         el.append(tableau(
-            ["Tronçon", "Amont", "Aval", "L (m)", "Pente (%)", "Aire propre (m²)", "Cr", "Matériau", "DN imposé"],
+            ["Tronçon", "Amont", "Aval", "L (m)", "Pente (%)", "Bassin versant propre (m²)", "Cr", "Matériau", "DN imposé"],
             [[e["nom"], e["regard_amont"], e["regard_aval"], fmt(e["longueur_m"], 1), fmt(e["pente_pct"], 2),
               fmt(e["aire_propre_m2"], 0), fmt(e["cr_propre"], 2), e["materiau"], fmt(e["dn_impose_mm"], 0)]
              for e in r["entrees"]],
@@ -509,7 +509,7 @@ def generer_excel(d: DonneesRapport) -> bytes:
     if d.reseau:
         r = d.reseau
         ws = feuille("Réseau")
-        cols = ["Tronçon", "Regard amont", "Regard aval", "Longueur (m)", "Pente (%)", "Aire propre (m²)", "Cr propre",
+        cols = ["Tronçon", "Regard amont", "Regard aval", "Longueur (m)", "Pente (%)", "Bassin versant propre (m²)", "Cr propre",
                 "Matériau", "DN imposé (mm)", "Aire cumulée (ha)", "Cr éq.", "Qp (l/s)", "Ø calculé (mm)",
                 "DN retenu (mm)", "Q pleine section (l/s)", "Qp/Qps (%)", "V pleine section (m/s)", "V à Qp (m/s)", "Statut"]
         ecrire_entete(ws, 1, cols)
