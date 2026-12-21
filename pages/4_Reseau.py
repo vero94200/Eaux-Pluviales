@@ -279,7 +279,7 @@ with st.expander("Méthode et hypothèses"):
     st.markdown(
         """
 - **Débits** : méthode superficielle de Caquot (IT 77-284). Chaque tronçon forme un bassin élémentaire
-  (aire propre, pente et longueur du tronçon). Les bassins amont sont assemblés **en parallèle**
+  (bassin versant propre, pente et longueur du tronçon). Les bassins amont sont assemblés **en parallèle**
   (A = ΣA ; C pondéré par les aires ; I pondérée par les débits ; L du cheminement le plus long),
   puis **en série** avec le bassin propre du tronçon (I = [ΣL / Σ(L/√I)]² ; L = ΣL).
 - **Longueur** : à saisir comme celle du plus long cheminement hydraulique du bassin (ruissellement de surface compris) ;
