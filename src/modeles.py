@@ -114,7 +114,7 @@ class Troncon:
         if self.pente_m_m <= 0:
             raise ValueError(f"Tronçon '{self.nom}' : la pente doit être positive.")
         if self.aire_propre_m2 < 0:
-            raise ValueError(f"Tronçon '{self.nom}' : l'aire propre ne peut pas être négative.")
+            raise ValueError(f"Tronçon '{self.nom}' : le bassin versant propre ne peut pas être négatif.")
         if not 0 <= self.cr_propre <= 1:
             raise ValueError(f"Tronçon '{self.nom}' : Cr doit être compris entre 0 et 1.")
         if self.dn_impose_mm is not None and self.dn_impose_mm <= 0:
