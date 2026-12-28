@@ -77,6 +77,17 @@ for e in erreurs:
     st.error(e)
 projet.surfaces = surfaces
 
+st.markdown(
+    """
+    <style>
+    [data-testid="stMetricValue"] {
+        font-size: 1.5rem;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.subheader("Synthèse")
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Aire totale", f"{projet.aire_totale_m2:,.0f} m²".replace(",", " "), f"{projet.aire_totale_ha:.3f} ha")
