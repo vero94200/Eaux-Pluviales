@@ -5,6 +5,21 @@ from src.tableaux import COL_AIRE, COL_CR, COL_NOM, COL_TYPE, COLONNES
 from src.tableaux import lignes_depuis_surfaces, lignes_par_defaut, surfaces_depuis_lignes
 from ui_commun import barre_laterale, projet_courant, types_surface
 
+
+COL_ACTION = "Action"
+LABEL_SUPPRIMER = ":material/delete: Supprimer"
+
+
+def remplacer_tableau(lignes: pd.DataFrame) -> None:
+    """Remplace les lignes et recrée l'éditeur en conservant les saisies."""
+    nouvelle_version = st.session_state.get("version_editeur", 0) + 1
+    st.session_state["version_editeur"] = nouvelle_version
+    st.session_state[f"df_init_{nouvelle_version}"] = lignes[COLONNES].reset_index(
+        drop=True
+    )
+    st.rerun()
+
+
 st.set_page_config(page_title="Surfaces", page_icon="🧱", layout="wide")
 barre_laterale()
 projet = projet_courant()
@@ -13,7 +28,8 @@ types = types_surface()
 st.title("🧱 Surfaces")
 st.write(
     "Ajoutez une ligne par surface homogène. Le **Cr** du type est repris automatiquement ; "
-    "saisissez un Cr seulement pour le modifier."
+    "saisissez un Cr seulement pour le modifier. "
+    "Utilisez le bouton **Supprimer** pour retirer une ligne."
 )
 
 # Le tableau de départ reste constant pour que l'éditeur conserve ses modifications.
@@ -23,8 +39,12 @@ if cle_init not in st.session_state:
     lignes = lignes_depuis_surfaces(projet.surfaces, types) if projet.surfaces else lignes_par_defaut(types)
     st.session_state[cle_init] = pd.DataFrame(lignes, columns=COLONNES)
 
+df_edition = st.session_state[cle_init].copy()
+df_edition[COL_ACTION] = LABEL_SUPPRIMER
+cle_suppression = f"supprimer_surface_{version}"
+
 edite = st.data_editor(
-    st.session_state[cle_init],
+    df_edition,
     num_rows="dynamic",
     hide_index=True,
     key=f"editeur_surfaces_{version}",
@@ -33,10 +53,26 @@ edite = st.data_editor(
         COL_TYPE: st.column_config.SelectboxColumn(COL_TYPE, options=[t.libelle for t in types]),
         COL_AIRE: st.column_config.NumberColumn(COL_AIRE, min_value=0.0, step=10.0, format="%.1f"),
         COL_CR: st.column_config.NumberColumn(COL_CR, min_value=0.0, max_value=1.0, step=0.05, format="%.2f"),
+        COL_ACTION: st.column_config.ButtonColumn(
+            COL_ACTION, type="tertiary", key=cle_suppression
+        ),
     },
 )
 
-surfaces, erreurs = surfaces_depuis_lignes(edite.to_dict("records"), types)
+clic_suppression = st.session_state.get(cle_suppression)
+if clic_suppression:
+    position = clic_suppression["row"]
+    if 0 <= position < len(df_edition):
+        index_ligne = df_edition.index[position]
+        remplacer_tableau(edite.drop(index=index_ligne, errors="ignore"))
+
+# Les lignes ajoutées avec le bouton + n'ont pas encore de bouton d'action.
+if edite[COL_ACTION].isna().any():
+    remplacer_tableau(edite)
+
+surfaces, erreurs = surfaces_depuis_lignes(
+    edite[COLONNES].to_dict("records"), types
+)
 for e in erreurs:
     st.error(e)
 projet.surfaces = surfaces
