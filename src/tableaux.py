@@ -30,14 +30,14 @@ AIRES_PAR_DEFAUT = {
 
 
 def lignes_par_defaut(types: list[TypeSurface]) -> list[dict]:
-    """Lignes pré-remplies (nom, type et aire indicative) pour un projet sans surface."""
+    """Lignes pré-remplies (nom, type, aire et Cr indicatifs) pour un projet sans surface."""
     par_code = {t.code: t for t in types}
     return [
         {
             COL_NOM: par_code[c].libelle,
             COL_TYPE: par_code[c].libelle,
             COL_AIRE: AIRES_PAR_DEFAUT.get(c),
-            COL_CR: None,
+            COL_CR: par_code[c].cr,
         }
         for c in TYPES_PAR_DEFAUT
         if c in par_code
