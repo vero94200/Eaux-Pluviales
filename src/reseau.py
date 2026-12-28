@@ -18,7 +18,9 @@ from dataclasses import dataclass, field, replace
 from .hydrologie import TableMontana, debit_caquot, debit_rationnel_m3_s, intensite_mm_h
 from .modeles import Materiau, Troncon
 
-DIAMETRES_NOMINAUX_MM = (200, 250, 300, 400, 500, 600, 800, 1000, 1200, 1500, 1800, 2000)
+DIAMETRES_NOMINAUX_MM = (
+    160, 200, 250, 300, 400, 500, 600, 800, 1000, 1200, 1500, 1800, 2000
+)
 COEFF_CERCLE = math.pi / 4 * 4 ** (-2 / 3)  # = 0,3117
 THETA_QMAX = 2 * math.acos(1 - 2 * 0.938)  # remplissage ~93,8 % : débit maximal en section partielle
 
@@ -178,7 +180,7 @@ class ParametresReseau:
     poste: str
     periode_retour_ans: int
     duree_reference_min: float = 30.0  # sélection de la plage de Montana pour Caquot
-    diametre_min_mm: float = 300.0
+    diametre_min_mm: float = 160.0
     vitesse_min_m_s: float = 0.6  # à pleine section (autocurage) - seuil usuel, à adapter
     vitesse_max_m_s: float = 4.0  # à pleine section - seuil usuel, à adapter
     diametres_mm: tuple[float, ...] = DIAMETRES_NOMINAUX_MM

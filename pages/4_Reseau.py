@@ -30,7 +30,9 @@ with st.expander("Paramètres de calcul", expanded=False):
         "Durée de référence Montana (min)", min_value=6.0, value=30.0, step=5.0,
         help="Sert à choisir la plage de coefficients (a, b) utilisée par la méthode de Caquot.",
     )
-    dmin = p2.number_input("Diamètre minimal (mm)", min_value=200.0, value=300.0, step=50.0)
+    dmin = p2.number_input(
+        "Diamètre minimal (mm)", min_value=160.0, value=160.0, step=10.0
+    )
     vmin = p3.number_input("Vitesse mini à pleine section (m/s)", min_value=0.0, value=0.6, step=0.1,
                            help="Seuil usuel d'autocurage, à adapter à la doctrine du maître d'ouvrage.")
     vmax = p4.number_input("Vitesse maxi à pleine section (m/s)", min_value=1.0, value=4.0, step=0.5,

@@ -30,7 +30,10 @@ with st.expander("Paramètres", expanded=False):
         help="Durée d'écoulement de surface jusqu'au premier regard de chaque bassin élémentaire (hypothèse à justifier).",
     )
     duree_ref = p2.number_input("Durée de référence Caquot (min)", min_value=6.0, value=float(prec.get("duree_reference_min", 30.0)), step=5.0)
-    dmin = p3.number_input("Diamètre minimal (mm)", min_value=200.0, value=float(prec.get("diametre_min_mm", 300.0)), step=50.0)
+    dmin = p3.number_input(
+        "Diamètre minimal (mm)", min_value=160.0,
+        value=float(prec.get("diametre_min_mm", 160.0)), step=10.0
+    )
     vmin = p4.number_input("Vitesse mini (m/s)", min_value=0.0, value=float(prec.get("vitesse_min_m_s", 0.6)), step=0.1)
     seuil_ecart = p5.number_input(
         "Écart jugé notable (%)", min_value=1.0, value=15.0, step=5.0,

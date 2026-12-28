@@ -200,7 +200,8 @@ def test_vitesse_trop_faible_signalee():
 def test_troncon_sans_surface_dn_minimum():
     res = calculer_reseau([tr("T1", "R1", "R2", aire=0)], MATERIAUX, TABLE, PARAMS)
     r = res.troncons[0]
-    assert r.qp_m3_s == 0 and r.dn_mm == PARAMS.diametre_min_mm
+    assert PARAMS.diametre_min_mm == 160.0
+    assert r.qp_m3_s == 0 and r.dn_mm == 160.0
 
 
 def test_materiau_inconnu():
