@@ -53,6 +53,17 @@ def contexte_projet() -> dict:
 
 def barre_laterale() -> None:
     """Enregistrement / chargement du projet (fichier JSON sur votre appareil)."""
+    # Réduire la taille des titres sur toutes les pages
+    st.markdown(
+        """
+        <style>
+        [data-testid="stTitle"] { font-size: 1.5rem; }
+        [data-testid="stHeader"] { font-size: 1.25rem; }
+        [data-testid="stSubheader"] { font-size: 1.1rem; }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
     projet = projet_courant()
     with st.sidebar:
         st.subheader("Projet")
