@@ -26,6 +26,17 @@ Ordre conseillé : Projet, Surfaces, puis les pages de calcul, enfin la note.
 """
 )
 
+st.markdown(
+    """
+    <style>
+    [data-testid="stMetricValue"] {
+        font-size: 1.5rem;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 col1, col2, col3 = st.columns(3)
 col1.metric("Chantier", projet.nom)
 col2.metric("Poste pluviométrique", projet.poste_meteo or "—")
