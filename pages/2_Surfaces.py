@@ -7,7 +7,7 @@ from ui_commun import barre_laterale, projet_courant, types_surface
 
 
 COL_ACTION = "Action"
-LABEL_SUPPRIMER = ":material/delete: Supprimer"
+LABEL_SUPPRIMER = ":material/delete:"
 
 
 def remplacer_tableau(lignes: pd.DataFrame) -> None:
@@ -29,7 +29,7 @@ st.title("🧱 Surfaces")
 st.write(
     "Ajoutez une ligne par surface homogène. Le **Cr** du type est repris automatiquement ; "
     "saisissez un Cr seulement pour le modifier. "
-    "Utilisez le bouton **Supprimer** pour retirer une ligne."
+    "Utilisez la **corbeille** pour retirer une ligne."
 )
 
 # Le tableau de départ reste constant pour que l'éditeur conserve ses modifications.
