@@ -28,8 +28,11 @@ def projet_courant() -> Projet:
     """Projet en cours, conservé en mémoire de session."""
     if "projet" not in st.session_state:
         postes = table_montana().postes()
+        poste_defaut = "NANTES-BOUGUENAIS"
+        if poste_defaut not in postes:
+            poste_defaut = postes[0] if postes else ""
         st.session_state["projet"] = Projet(
-            nom="Nouveau chantier", poste_meteo=postes[0] if postes else ""
+            nom="Nouveau chantier", poste_meteo=poste_defaut
         )
     return st.session_state["projet"]
 
